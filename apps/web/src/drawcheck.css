@@ -1,0 +1,184 @@
+/* Taghanie na vazenie, barel a dynamit (DrawCheck.tsx). Jednotka casu je --s (1 = rychlost z navrhu). */
+.dc {
+  --s: 1;
+  --dcw: clamp(68px, min(15vw, 22vh), 138px);
+  --dch: calc(var(--dcw) * 1.396);
+  --card-table-w: var(--dcw);
+  --card-table-h: var(--dch);
+  position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; overflow: hidden; cursor: pointer;
+  animation: dc-out calc(.35s * var(--s)) ease calc(4.75s * var(--s)) forwards;
+  -webkit-tap-highlight-color: transparent;
+}
+.dc[data-two="2"] { --dcw: clamp(62px, min(13vw, 20vh), 124px); }
+.dc *, .dc *::before, .dc *::after { box-sizing: border-box; }
+.dc-sx { font-variant-emoji: text; }
+.dc-lamp { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 66% 52% at 50% 48%, rgba(60,40,18,.9), rgba(10,6,3,.95) 78%); animation: dc-fade-in calc(.5s * var(--s)) var(--ease-out) both; }
+.dc-stage { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(100%, 680px); padding: 12px 12px; max-height: 100%; }
+.dc[data-kind=dynamite][data-out=fail] .dc-stage { animation: dc-shake calc(.55s * var(--s)) linear calc(3.05s * var(--s)) both; }
+
+.dc-tab { align-self: center; max-width: 100%; padding: 5px 14px; border-radius: var(--radius-sm, 4px); background: var(--paper); color: var(--paper-ink); font: 700 14px/20px var(--font-text);
+  box-shadow: 0 3px 10px rgba(0,0,0,.5); text-align: center; animation: dc-tab-in calc(.34s * var(--s)) var(--ease-land) calc(.12s * var(--s)) both; }
+.dc-duel { display: grid; grid-template-columns: auto minmax(54px, 1fr) auto; align-items: center; gap: 0 8px; width: 100%; }
+.dc-col { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+.dc-subjbox { display: block; }
+.dc-chip { font: 600 13px/17px var(--font-text); color: var(--parchment); background: rgba(23,16,11,.86); border: 1px solid var(--brass); border-radius: var(--radius-sm, 4px);
+  padding: 4px 10px; text-align: center; max-width: calc(var(--dcw) * 1.5); animation: dc-fade-in calc(.3s * var(--s)) ease calc(.62s * var(--s)) both; }
+
+.dc .bang-card { position: relative; display: block; }
+.dc .bang-card__inner { transition: none; }
+.dc-subjin { animation: dc-subj-fly calc(.52s * var(--s)) var(--ease-fly) calc(.3s * var(--s)) both; }
+.dc-subjreact { position: relative; }
+.dc-cardwrap { position: relative; width: var(--dcw); height: var(--dch); }
+
+/* vazenie: mreze */
+.dc-bars { position: absolute; inset: -6px -4px; display: flex; justify-content: space-between; padding: 0 6px; pointer-events: none; z-index: 3;
+  animation: dc-bars-slam calc(.2s * var(--s)) cubic-bezier(.5,0,1,.6) calc(.88s * var(--s)) both; }
+.dc-bars i { width: 8px; border-radius: 2px; background: linear-gradient(90deg, #120c08, #7b6a58 46%, #120c08); box-shadow: 2px 0 5px rgba(0,0,0,.55); }
+.dc-bars::before, .dc-bars::after { content: ""; position: absolute; left: 0; right: 0; height: 9px; background: linear-gradient(180deg, #7b6a58, #120c08); border-radius: 2px; box-shadow: 0 2px 5px rgba(0,0,0,.55); }
+.dc-bars::before { top: 22%; } .dc-bars::after { bottom: 22%; }
+.dc[data-kind=jail][data-out=ok] .dc-bars { animation: dc-bars-slam calc(.2s * var(--s)) cubic-bezier(.5,0,1,.6) calc(.88s * var(--s)) both, dc-bars-lift calc(.6s * var(--s)) cubic-bezier(.5,0,.75,0) calc(2.75s * var(--s)) forwards; }
+.dc[data-kind=jail][data-out=fail] .dc-bars { animation: dc-bars-slam calc(.2s * var(--s)) cubic-bezier(.5,0,1,.6) calc(.88s * var(--s)) both, dc-bars-shudder calc(.5s * var(--s)) linear calc(2.75s * var(--s)) both; }
+.dc[data-kind=jail][data-out=fail] .dc-subjreact { animation: dc-dim-card calc(.5s * var(--s)) ease calc(2.8s * var(--s)) forwards; }
+.dc[data-kind=jail][data-out=ok] .dc-subjreact { animation: dc-lift-card calc(.6s * var(--s)) var(--ease-land) calc(2.95s * var(--s)) forwards; }
+
+/* barel: kruh a gulka */
+.dc-ring { position: absolute; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; margin: -75% 0 0 -75%; border-radius: 50%; border: 3px solid var(--brass); opacity: 0; pointer-events: none; z-index: 3; }
+.dc[data-kind=barrel][data-out=ok] .dc-ring { animation: dc-ring calc(.9s * var(--s)) ease-out calc(3.05s * var(--s)) 2 both; }
+.dc[data-kind=barrel][data-out=fail] .dc-subjreact { animation: dc-hit-card calc(.55s * var(--s)) linear calc(3.05s * var(--s)) both; }
+.dc[data-kind=barrel][data-out=fail] .dc-cardwrap::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-card, 8px); box-shadow: inset 0 0 0 4px var(--bang), 0 0 22px var(--bang); opacity: 0;
+  animation: dc-fade-pulse calc(.7s * var(--s)) ease calc(3.05s * var(--s)) both; pointer-events: none; }
+.dc-bullet { position: absolute; z-index: 6; left: 0; top: 46%; width: 46px; height: 9px; border-radius: 2px 8px 8px 2px; background: linear-gradient(90deg, #8a5a24, var(--brass) 55%, #f6e2a3);
+  box-shadow: 0 0 14px rgba(247,210,127,.8); opacity: 0; pointer-events: none; }
+.dc-bullet::before { content: ""; position: absolute; right: 100%; top: 3px; width: 80px; height: 3px; background: linear-gradient(270deg, rgba(247,210,127,.8), transparent); }
+.dc[data-out=ok] .dc-bullet { animation: dc-bullet-ok calc(.75s * var(--s)) cubic-bezier(.3,.7,.4,1) calc(2.75s * var(--s)) both; }
+.dc[data-out=fail] .dc-bullet { animation: dc-bullet-fail calc(.75s * var(--s)) cubic-bezier(.3,.7,.4,1) calc(2.75s * var(--s)) both; }
+
+/* dynamit: knot, zablesk, vlna, ciastocky */
+.dc-fuse { position: absolute; left: 4px; right: 4px; bottom: -14px; height: 4px; background: repeating-linear-gradient(90deg, #8a5a24 0 6px, transparent 6px 10px); transform-origin: left center; z-index: 3; border-radius: 2px; }
+.dc-fuse i { position: absolute; right: 0; top: -5px; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle, #fff6d6 0, var(--lamp) 35%, rgba(214,173,82,0) 72%);
+  animation: dc-spark calc(.18s * var(--s)) linear infinite alternate; box-shadow: 0 0 12px 4px rgba(247,210,127,.75); }
+.dc[data-kind=dynamite] .dc-fuse { animation: dc-fuse-burn calc(2.2s * var(--s)) linear calc(.85s * var(--s)) both; }
+.dc[data-kind=dynamite][data-out=fail] .dc-fuse { animation: dc-fuse-burn calc(1.9s * var(--s)) linear calc(.85s * var(--s)) both, dc-fuse-gone calc(.3s * var(--s)) linear calc(2.75s * var(--s)) forwards; }
+.dc[data-kind=dynamite][data-out=ok] .dc-fuse { animation: dc-fuse-burn calc(1.9s * var(--s)) linear calc(.85s * var(--s)) both, dc-fuse-gone calc(.35s * var(--s)) ease calc(2.75s * var(--s)) forwards; }
+.dc-flash { position: absolute; inset: 0; z-index: 7; pointer-events: none; opacity: 0; background: radial-gradient(circle at var(--ex, 36%) var(--ey, 42%), #fff6d6 0, #ffb347 24%, rgba(195,54,31,.55) 52%, transparent 74%); }
+.dc-shock { position: absolute; z-index: 6; left: var(--ex, 36%); top: var(--ey, 42%); width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%; border: 5px solid #ffcf7a; opacity: 0; pointer-events: none; }
+.dc-part { position: absolute; z-index: 6; left: var(--ex, 36%); top: var(--ey, 42%); width: 9px; height: 9px; border-radius: 50%; background: var(--lamp); opacity: 0; pointer-events: none; }
+.dc[data-out=fail] .dc-flash { animation: dc-flash calc(.7s * var(--s)) ease-out calc(3.05s * var(--s)) both; }
+.dc[data-out=fail] .dc-shock { animation: dc-shock calc(.7s * var(--s)) ease-out calc(3.05s * var(--s)) both; }
+.dc[data-out=fail] .dc-part { animation: dc-part calc(.8s * var(--s)) cubic-bezier(.1,.7,.3,1) calc(3.05s * var(--s)) both; }
+.dc[data-kind=dynamite][data-out=fail] .dc-subjreact { animation: dc-char-card calc(.5s * var(--s)) ease calc(3.05s * var(--s)) forwards; }
+.dc-dmg { position: absolute; left: 50%; top: -6px; z-index: 8; transform: translate(-50%, 0); min-width: 54px; padding: 4px 12px; border-radius: 17px; text-align: center; opacity: 0;
+  background: var(--bang); color: var(--on-bang, #fff3e4); border: 2px solid var(--paper); font: 400 22px/1.1 var(--font-display); box-shadow: 0 3px 10px rgba(0,0,0,.55); animation: dc-dmg-pop calc(.9s * var(--s)) var(--ease-land) calc(3.4s * var(--s)) both; }
+
+/* odchod karty po verdikte */
+.dc[data-kind=jail] .dc-subjout, .dc[data-kind=dynamite][data-out=fail] .dc-subjout { animation: dc-leave calc(.6s * var(--s)) var(--ease-fly) calc(4s * var(--s)) forwards; }
+.dc[data-kind=dynamite][data-out=ok] .dc-subjout { animation: dc-leave calc(.7s * var(--s)) var(--ease-fly) calc(3.6s * var(--s)) forwards; }
+
+/* tahane karty */
+.dc-bridge { position: relative; height: 100%; min-height: var(--dch); display: grid; place-items: center; }
+.dc-line { position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -2px; background: linear-gradient(90deg, var(--brass), rgba(214,173,82,.35)); border-radius: 2px; transform-origin: left center;
+  animation: dc-line-draw calc(.4s * var(--s)) var(--ease-out) calc(2.2s * var(--s)) both; }
+.dc-medal { position: relative; z-index: 1; width: 54px; height: 54px; border-radius: 50%; background: var(--paper); border: 3px solid var(--brass); display: grid; place-items: center; align-content: center;
+  font: 400 22px/1 var(--font-display); color: var(--suit-red); box-shadow: 0 3px 10px rgba(0,0,0,.5); animation: dc-medal-in calc(.34s * var(--s)) var(--ease-land) calc(.7s * var(--s)) both; }
+.dc-medal small { display: block; font: 700 11px/12px var(--font-text); color: var(--paper-ink); text-align: center; }
+.dc-medal.is-black { color: var(--suit-black); }
+.dc[data-out=ok] .dc-medal { animation: dc-medal-in calc(.34s * var(--s)) var(--ease-land) calc(.7s * var(--s)) both, dc-medal-ok calc(.5s * var(--s)) ease calc(2.7s * var(--s)) forwards; }
+.dc[data-out=fail] .dc-medal { animation: dc-medal-in calc(.34s * var(--s)) var(--ease-land) calc(.7s * var(--s)) both, dc-medal-fail calc(.5s * var(--s)) ease calc(2.7s * var(--s)) forwards; }
+.dc-drawn { display: flex; gap: 8px; align-items: center; justify-content: center; }
+.dc-dslot { position: relative; animation: dc-leave calc(.55s * var(--s)) var(--ease-fly) calc(4.15s * var(--s)) forwards; }
+.dc[data-two="2"] .dc-dslot .bang-card { --card-table-w: calc(var(--dcw) * .86); --card-table-h: calc(var(--dch) * .86); }
+.dc-drawfly { animation: dc-draw-fly calc(.6s * var(--s)) var(--ease-fly) calc(1.05s * var(--s)) both; }
+.dc-dslot:nth-child(2) .dc-drawfly { animation-delay: calc(1.3s * var(--s)); }
+.dc-drawfly .bang-card__inner { animation: dc-flip calc(.46s * var(--s)) var(--ease-out) calc(1.75s * var(--s)) both; }
+.dc-dslot:nth-child(2) .dc-drawfly .bang-card__inner { animation-delay: calc(2s * var(--s)); }
+.dc-idx { position: absolute; left: 50%; bottom: -16px; z-index: 5; min-width: 56px; height: 34px; padding: 0 10px; margin-left: -28px; border-radius: 17px; display: flex; align-items: center; justify-content: center;
+  background: var(--paper); color: var(--suit-black); border: 2px solid var(--brass); font: 700 17px/1 var(--font-text); box-shadow: 0 3px 10px rgba(0,0,0,.55); animation: dc-idx-pop calc(.34s * var(--s)) var(--ease-land) calc(2.2s * var(--s)) both; }
+.dc-idx.is-red { color: var(--suit-red); }
+.dc-dslot:nth-child(2) .dc-idx { animation-delay: calc(2.45s * var(--s)); }
+.dc-mark { position: absolute; right: -10px; top: -10px; z-index: 6; width: 30px; height: 30px; border-radius: 50%; opacity: 0; border: 2px solid var(--paper); animation: dc-mark-pop calc(.4s * var(--s)) var(--ease-land) calc(2.7s * var(--s)) forwards; }
+.dc-mark::before, .dc-mark::after { content: ""; position: absolute; background: #fff; }
+.dc-mark.is-ok { background: var(--ok, #2f7a4f); }
+.dc-mark.is-ok::before { left: 8px; top: 13px; width: 6px; height: 2.5px; transform: rotate(45deg); transform-origin: left center; }
+.dc-mark.is-ok::after { left: 11px; top: 15px; width: 12px; height: 2.5px; transform: rotate(-50deg); transform-origin: left center; }
+.dc-mark.is-no { background: var(--bang); }
+.dc-mark.is-no::before, .dc-mark.is-no::after { left: 6px; top: 12px; width: 14px; height: 2.5px; }
+.dc-mark.is-no::before { transform: rotate(45deg); } .dc-mark.is-no::after { transform: rotate(-45deg); }
+.dc-dslot.is-lose .bang-card { animation: dc-lose-card calc(.4s * var(--s)) ease calc(2.8s * var(--s)) forwards; }
+.dc-dslot.is-win .bang-card__face { animation: dc-win-edge calc(.5s * var(--s)) ease calc(2.8s * var(--s)) forwards; }
+.dc-pick { font: 600 13px/17px var(--font-text); color: var(--parchment); text-align: center; margin-top: 30px; animation: dc-fade-in calc(.3s * var(--s)) ease calc(2.8s * var(--s)) both; }
+.dc-drawn:not(:has(+ .dc-pick)) { margin-bottom: 18px; }
+
+/* verdikt: papierova tabula s pecatkou */
+.dc-verdict { position: relative; width: min(100%, 470px); padding: 14px 16px; border-radius: var(--radius-plate, 14px); background: var(--paper); color: var(--paper-ink);
+  box-shadow: 0 10px 26px rgba(0,0,0,.55), inset 0 0 0 2px var(--card-edge-brown); animation: dc-plate-up calc(.45s * var(--s)) var(--ease-land) calc(2.85s * var(--s)) both; }
+.dc-verdict h2 { margin: 0 0 4px; font: 400 clamp(22px, 5vw, 30px)/1.15 var(--font-display); padding-right: 116px; }
+.dc-verdict p { margin: 0; font: 400 15px/21px var(--font-text); padding-right: 112px; }
+.dc-stamp { position: absolute; right: 12px; top: 50%; margin-top: -26px; padding: 6px 10px; border: 3px solid currentColor; border-radius: var(--radius-sm, 4px); font: 400 15px/1.1 var(--font-display);
+  letter-spacing: .04em; text-align: center; transform: rotate(-7deg); mix-blend-mode: multiply; opacity: .95; animation: dc-stamp-thud calc(.32s * var(--s)) cubic-bezier(.2,.9,.3,1.2) calc(3.2s * var(--s)) both; }
+.dc[data-out=ok] .dc-stamp { color: var(--ok, #2f7a4f); } .dc[data-out=fail] .dc-stamp { color: var(--bang); }
+.dc-hint { margin: 0; font: 600 12px/16px var(--font-text); color: var(--parchment-muted); animation: dc-fade-in calc(.3s * var(--s)) ease calc(3.3s * var(--s)) both; }
+
+/* telefon na vysku a uzke okna: pecatka pod textom, karty o nieco mensie */
+@media (max-width: 520px) {
+  .dc { --dcw: clamp(64px, 24vw, 104px); }
+  .dc[data-two="2"] { --dcw: clamp(58px, 20vw, 88px); }
+  .dc-duel { grid-template-columns: auto minmax(34px, 1fr) auto; gap: 0 4px; }
+  .dc-medal { width: 46px; height: 46px; font-size: 19px; }
+  .dc-verdict h2, .dc-verdict p { padding-right: 0; }
+  .dc-stamp { position: static; display: inline-block; margin: 10px 0 0; transform: rotate(-4deg); }
+}
+/* nizke okno (telefon na sirku): menej vertikalneho miesta */
+@media (max-height: 520px) {
+  .dc { --dcw: clamp(54px, 17vh, 96px); }
+  .dc-stage { gap: 6px; padding: 6px 12px; }
+  .dc-hint { display: none; }
+  .dc-verdict { padding: 8px 14px; } .dc-verdict h2 { font-size: 20px; margin-bottom: 2px; } .dc-verdict p { font-size: 13px; line-height: 17px; }
+  .dc-tab { padding: 2px 12px; }
+}
+
+@keyframes dc-out { to { opacity: 0; } }
+@keyframes dc-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dc-fade-pulse { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes dc-tab-in { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+@keyframes dc-subj-fly { from { opacity: 0; transform: translate(var(--fx, 0), var(--fy, 60px)) scale(.55) rotate(-8deg); } to { opacity: 1; transform: none; } }
+@keyframes dc-draw-fly { from { transform: translate(var(--fx, 0), var(--fy, -80px)) scale(.62) rotate(7deg); opacity: 1; }
+  60% { transform: translate(calc(var(--fx, 0) * .2), calc(var(--fy, -80px) * .2 - 18px)) scale(1.06) rotate(-2deg); } to { transform: none; opacity: 1; } }
+@keyframes dc-flip { from { transform: rotateY(180deg); } to { transform: rotateY(0); } }
+@keyframes dc-bars-slam { 0% { transform: translateY(-120%); } 70% { transform: translateY(3%); } 100% { transform: none; } }
+@keyframes dc-bars-lift { to { transform: translateY(-130%); opacity: 0; } }
+@keyframes dc-bars-shudder { 0%, 100% { transform: translateX(0); } 15% { transform: translateX(-6px); } 35% { transform: translateX(6px); } 55% { transform: translateX(-4px); } 75% { transform: translateX(3px); } }
+@keyframes dc-dim-card { to { filter: sepia(.55) brightness(.72); } }
+@keyframes dc-lift-card { 0% { transform: none; } 50% { transform: translateY(-14px) rotate(-2deg); } 100% { transform: translateY(-6px); filter: drop-shadow(0 0 16px rgba(181,223,156,.75)); } }
+@keyframes dc-ring { 0% { opacity: .9; transform: scale(.45); } 100% { opacity: 0; transform: scale(1.2); } }
+@keyframes dc-bullet-ok { 0% { opacity: 1; transform: translateX(0); } 55% { opacity: 1; transform: translateX(var(--bx, 260px)); } 70% { opacity: 1; transform: translate(calc(var(--bx, 260px) - 20px), -34px) rotate(-32deg); } 100% { opacity: 0; transform: translate(calc(var(--bx, 260px) + 60px), -150px) rotate(-52deg); } }
+@keyframes dc-bullet-fail { 0% { opacity: 1; transform: translateX(0); } 60% { opacity: 1; transform: translateX(calc(var(--bx, 260px) + 30px)); } 100% { opacity: 0; transform: translateX(calc(var(--bx, 260px) + 140px)); } }
+@keyframes dc-hit-card { 0%, 100% { transform: none; } 20% { transform: translate(-5px, 2px) rotate(-2deg); } 40% { transform: translate(5px, -2px) rotate(2deg); } 60% { transform: translate(-3px, 1px); } 80% { transform: translate(2px, 0); } }
+@keyframes dc-spark { from { transform: scale(.8); opacity: .85; } to { transform: scale(1.25); opacity: 1; } }
+@keyframes dc-fuse-burn { from { transform: scaleX(1); } to { transform: scaleX(.04); } }
+@keyframes dc-fuse-gone { to { opacity: 0; } }
+@keyframes dc-flash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes dc-shock { 0% { opacity: .95; transform: scale(.2); } 100% { opacity: 0; transform: scale(4.2); } }
+@keyframes dc-part { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--px), var(--py)) scale(.2); } }
+@keyframes dc-char-card { to { filter: brightness(.32) sepia(.7) contrast(1.1); transform: rotate(-4deg) translateY(4px); } }
+@keyframes dc-shake { 0%, 100% { transform: none; } 12% { transform: translate(-8px, 3px); } 28% { transform: translate(8px, -4px); } 44% { transform: translate(-6px, 2px); } 60% { transform: translate(5px, -2px); } 80% { transform: translate(-2px, 1px); } }
+@keyframes dc-dmg-pop { 0% { opacity: 0; transform: translate(-50%, 14px) scale(.4); } 40% { opacity: 1; transform: translate(-50%, -8px) scale(1.25); } 100% { opacity: 1; transform: translate(-50%, -4px) scale(1); } }
+@keyframes dc-leave { to { transform: translate(var(--ax, 0), var(--ay, -200px)) scale(.5) rotate(10deg); opacity: var(--ao, 0); } }
+@keyframes dc-line-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes dc-medal-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+@keyframes dc-medal-ok { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); border-color: var(--ok, #2f7a4f); box-shadow: 0 0 0 4px rgba(47,122,79,.45), 0 3px 10px rgba(0,0,0,.5); } }
+@keyframes dc-medal-fail { 0% { transform: scale(1); } 40% { transform: scale(1.15) rotate(-6deg); } 100% { transform: scale(1); border-color: var(--bang); box-shadow: 0 0 0 4px rgba(195,54,31,.45), 0 3px 10px rgba(0,0,0,.5); } }
+@keyframes dc-idx-pop { from { opacity: 0; transform: translateY(10px) scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes dc-mark-pop { 0% { opacity: 0; transform: scale(.2); } 100% { opacity: 1; transform: none; } }
+@keyframes dc-lose-card { to { filter: brightness(.5) saturate(.5); transform: translateY(8px); } }
+@keyframes dc-win-edge { to { box-shadow: 0 0 0 3px var(--brass), 0 0 22px rgba(247,210,127,.7); } }
+@keyframes dc-plate-up { from { opacity: 0; transform: translateY(26px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes dc-stamp-thud { 0% { opacity: 0; transform: scale(2.1) rotate(-14deg); } 70% { opacity: 1; transform: scale(.94) rotate(-7deg); } 100% { opacity: .95; transform: scale(1) rotate(-7deg); } }
+
+/* bez animacii: len vysledok, bez letu, mreze, vybuchu a pohybu */
+@media (prefers-reduced-motion: reduce) {
+  .dc, .dc *, .dc *::before, .dc *::after { animation: none !important; transition: none !important; }
+  .dc-bars, .dc-fuse, .dc-ring, .dc-bullet, .dc-flash, .dc-shock, .dc-part, .dc-line, .dc-hint { display: none; }
+  .dc-dmg { opacity: 1; }
+  .dc-mark { opacity: 1; }
+}

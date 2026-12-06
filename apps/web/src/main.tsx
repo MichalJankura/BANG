@@ -15,5 +15,6 @@ import './table.css';
 import './goldrush.css';
 import './join.css';
 import './ranked.css';
+import './drawcheck.css';
 
 createRoot(document.getElementById('root')!).render(<LangProvider><App /></LangProvider>);

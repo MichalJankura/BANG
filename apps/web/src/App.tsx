@@ -17,6 +17,7 @@ import { HandPanel, Orbit, OppToken, ShelfPanel, orbitPos } from './phone';
 import { SeatDetail, type DetailAnchor } from './Table';
 import { GoldRushPage } from './GoldRush';
 import { FlightLayer, useFlights } from './Flights';
+import { DrawCheck } from './DrawCheck';
 import { SoundSwitch } from './SoundSwitch';
 import { useGameSounds } from './sound';
 import { EquipView, Gold } from './Cards';
@@ -1225,7 +1226,7 @@ function Game({ view, lobby, act, onError, onLeave }: { view: GView; lobby: Lobb
       )}
     </>
   );
-  const previewEl = <><CardPreview data={preview} onClose={() => setPreview(null)} /><FlightLayer flights={fl.flights} done={fl.done} /></>;
+  const previewEl = <><CardPreview data={preview} onClose={() => setPreview(null)} /><FlightLayer flights={fl.flights} done={fl.done} /><DrawCheck view={view} /></>;
   const detailP = detail ? byId(detail.id) : undefined;
   const closeDetail = useCallback(() => setDetail(null), []);
   const detailEl = detail && detailP && (

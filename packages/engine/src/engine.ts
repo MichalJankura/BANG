@@ -35,6 +35,32 @@ export type Winner = 'sceriffo' | 'fuorilegge' | 'rinnegato';
 export type LogKind = 'meta' | 'hit' | 'defend' | 'heal' | 'turn';
 export interface LogEntry { k: LogKind; t: string }
 
+/** Co sa tahalo: vezenie, barel, dynamit. Klient z toho kresli animaciu. */
+export type DrawKind = 'jail' | 'barrel' | 'dynamite';
+
+/**
+ * Jedno taghanie karty na kartu na stole ("sejmuti"). Verejna informacia: vsetky karty skoncili v odhadzovacom baliku.
+ * seq rastie v ramci hry, klient podla neho pozna, ktore udalosti uz ukazal.
+ */
+export interface DrawEvent {
+  seq: number;
+  kind: DrawKind;
+  player: string;
+  /** karta, na ktoru sa tahalo (null: Jourdonnais ma barel ako schopnost) */
+  subject: Card | null;
+  /** potiahnute karty (viac pri Lucky Dukeovi a Podkove) */
+  cards: Card[];
+  /** index karty, ktora rozhodla (prva dobra), inak 0 */
+  pick: number;
+  ok: boolean;
+  /** dynamit, ktory nevybuchol: hrac, ku ktoremu putuje */
+  to?: string;
+  /** dynamit, ktory vybuchol: pocet zivotov, ktore hrac stracil */
+  dmg?: number;
+  /** barel: ako sa vystrel skoncil po poslednom barele */
+  then?: 'dodged' | 'ask' | 'hit';
+}
+
 /** Kroky, ktere engine provadi postupne. Vse jsou cista data, stav jde serializovat. */
 type Task =
   | { t: 'dynamite'; player: string }
@@ -103,6 +129,9 @@ export interface State {
   stats?: Record<string, PlayerStats>;
   /** id karty Dynamitu -> id hraca, ktory ho vylozil */
   dynOwner?: Record<number, string>;
+  /** posledne tahania na vezenie, barel a dynamit (pre animacie), najviac 8 */
+  draws?: DrawEvent[];
+  drawSeq?: number;
 }
 
 /** Herne statistiky hraca, zbiera ich engine pri vykonavani pravidiel. */
@@ -264,16 +293,24 @@ function takeFromHand(p: Player, cardId: number): Card {
   return p.hand.splice(i, 1)[0];
 }
 
-/** "Sejmuti". Lucky Duke otaci dve karty a bere tu lepsi. */
-function flip(s: State, p: Player, good: (c: Card) => boolean, why: string): boolean {
+/** "Sejmuti". Lucky Duke otaci dve karty a bere tu lepsi. S `kind` sa zaznamena udalost pre animaciu. */
+function flip(s: State, p: Player, good: (c: Card) => boolean, why: string, kind?: DrawKind, subject: Card | null = null): boolean {
   const n = 1 + (p.character === 'luckyduke' ? 1 : 0) + (hasEq(p, 'ferro_di_cavallo') ? 1 : 0);
   const cs: Card[] = [];
   for (let i = 0; i < n; i++) { const c = drawCard(s); if (c) cs.push(c); }
   s.discard.push(...cs);
   const ok = cs.some(good);
   say(s, `${p.name} ťahá kartu (${why}): ${cs.map(cardLabel).join(', ')} - ${ok ? 'úspech' : 'neúspech'}.`, ok ? 'defend' : 'meta');
+  if (kind && cs.length) {
+    s.drawSeq = (s.drawSeq ?? 0) + 1;
+    const draws = s.draws ?? (s.draws = []);
+    draws.push({ seq: s.drawSeq, kind, player: p.id, subject, cards: cs, pick: Math.max(0, cs.findIndex(good)), ok });
+    if (draws.length > 8) draws.splice(0, draws.length - 8);
+  }
   return ok;
 }
+
+const lastDraw = (s: State): DrawEvent | undefined => s.draws?.[s.draws.length - 1];
 
 const asBang = (p: Player, c: Card) => c.type === 'bang' || (p.character === 'calamityjanet' && c.type === 'mancato');
 const asMissed = (p: Player, c: Card) => c.type === 'mancato' || (p.character === 'calamityjanet' && c.type === 'bang');
@@ -493,15 +530,17 @@ function exec(s: State, t: Task) {
       const p = P(s, t.player);
       const i = p.inPlay.findIndex(c => c.type === 'dinamite');
       if (!p.alive || i < 0) return;
-      const safe = flip(s, p, c => !(c.suit === 'spades' && c.rank >= 2 && c.rank <= 9), 'Dynamit');
+      const safe = flip(s, p, c => !(c.suit === 'spades' && c.rank >= 2 && c.rank <= 9), 'Dynamit', 'dynamite', p.inPlay[i]);
       const card = p.inPlay.splice(i, 1)[0];
       if (safe) {
         const n = nextAlive(s, p.id);
         n.inPlay.push(card);
+        const ev = lastDraw(s); if (ev) ev.to = n.id;
         say(s, `Dynamit putuje k hráčovi ${n.name}.`);
       } else {
         s.discard.push(card);
         say(s, `Dynamit vybuchol pri hráčovi ${p.name}.`, 'hit');
+        const ev = lastDraw(s); if (ev) ev.dmg = 3;
         const owner = s.dynOwner?.[card.id];
         if (owner) {
           if (owner === p.id) st(s, owner).dynSelf = true; else st(s, owner).dynHits++;
@@ -515,8 +554,9 @@ function exec(s: State, t: Task) {
       const p = P(s, t.player);
       const i = p.inPlay.findIndex(c => c.type === 'prigione');
       if (!p.alive || i < 0) return;
-      s.discard.push(p.inPlay.splice(i, 1)[0]);
-      if (!flip(s, p, c => c.suit === 'hearts', 'Väzenie')) {
+      const jailCard = p.inPlay.splice(i, 1)[0];
+      s.discard.push(jailCard);
+      if (!flip(s, p, c => c.suit === 'hearts', 'Väzenie', 'jail', jailCard)) {
         say(s, `${p.name} ostáva vo väzení a vynecháva ťah.`);
         s.turn.skipped = true;
       } else say(s, `${p.name} ušiel z väzenia.`);
@@ -554,7 +594,14 @@ function exec(s: State, t: Task) {
       if (!t.barrels) {
         t.barrels = true;
         let n = (has(tg, 'barile') ? 1 : 0) + (tg.character === 'jourdonnais' ? 1 : 0);
-        while (n-- > 0 && t.needed > 0) if (flip(s, tg, c => c.suit === 'hearts', 'Barel')) t.needed--;
+        const seq0 = s.drawSeq ?? 0;
+        const barrelCard = tg.inPlay.find(c => c.type === 'barile') ?? null;
+        while (n-- > 0 && t.needed > 0) if (flip(s, tg, c => c.suit === 'hearts', 'Barel', 'barrel', barrelCard)) t.needed--;
+        const ev = lastDraw(s);
+        if (ev && ev.seq > seq0) {
+          const can = tg.hand.filter(c => asMissed(tg, c)).length;
+          ev.then = t.needed <= 0 ? 'dodged' : (can === 0 || (can < t.needed && tg.character !== 'suzylafayette')) ? 'hit' : 'ask';
+        }
       }
       if (t.needed <= 0) { st(s, tg.id).dodges++; say(s, `${tg.name} sa výstrelu vyhol.`, 'defend'); return; }
       const can = tg.hand.filter(c => asMissed(tg, c)).length;

@@ -1,5 +1,5 @@
 import { Card, CharKey, Role, Equip, EQUIP } from './data';
-import { AbilityInfo, EquipOption, HandPickSource, Why, whyNotCard, whyNotTarget, heapLeft, LogEntry, Options, Player, State, Winner, abilitiesFor, actor, equipOptions, priceOf, setupActors, eligible, targetsFor, distance, weaponRange } from './engine';
+import { AbilityInfo, DrawEvent, EquipOption, HandPickSource, Why, whyNotCard, whyNotTarget, heapLeft, LogEntry, Options, Player, State, Winner, abilitiesFor, actor, equipOptions, priceOf, setupActors, eligible, targetsFor, distance, weaponRange } from './engine';
 
 export interface PlayerView {
   id: string;
@@ -121,6 +121,8 @@ export interface GameView {
   range: number;
   winner: Winner | null;
   log: LogEntry[];
+  /** posledne tahania na vezenie, barel a dynamit (animacie) */
+  draws: DrawEvent[];
   opts: Options;
   /** Gold Rush: ponuka vybavenia, pocet kariet v baliku, moje schopnosti a Piva hratelne za nuget */
   shop: ShopItem[];
@@ -206,6 +208,7 @@ export function viewFor(s: State, pid: string): GameView {
     range: weaponRange(me),
     winner: s.winner,
     log: s.log.slice(-60),
+    draws: s.draws ?? [],
     opts: s.opts,
     shop: s.shop.map(card => {
       const price = priceOf(s, me, card.type);
