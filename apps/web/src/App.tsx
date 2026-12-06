@@ -1260,7 +1260,10 @@ function Game({ view, lobby, act, onError, onLeave }: { view: GView; lobby: Lobb
         {inflow && <section className="ph-sheet" aria-live="assertive">{posterNode}</section>}
 
         <section className="ph-me" data-state={meState.states.join(' ')}>
-          <button type="button" className="ph-me__id" onClick={() => setDrawer('me')} aria-label={tr('Moja postava a rola', 'My character and role')}>
+          <button type="button" className="ph-me__id" data-click={meState.clickable ? 'target' : 'info'}
+            onClick={() => (meState.clickable ? clickSeat(me.id) : setDrawer('me'))}
+            aria-label={meState.clickable ? tr('Vyber seba ako cieľ', 'Choose yourself as the target') : tr('Moja postava a rola', 'My character and role')}>
+            {meState.clickable && <span className="ph-me__tag">{tr('Vyber seba', 'Choose yourself')}</span>}
             <span className="opp__pic"><Portrait ch={me.character} name={me.name} /></span>
             <span className="ph-me__txt">
               <span className="ph-me__name">{CHARACTERS[me.character].name}</span>

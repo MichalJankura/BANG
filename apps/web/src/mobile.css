@@ -255,6 +255,10 @@ button, a, .bang-card { touch-action: manipulation; }
 .ph-me__id { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 10px 4px 4px; font: inherit; color: inherit; text-align: left; cursor: pointer;
   background: rgba(23, 12, 5, .95); border: 2px solid rgba(113, 90, 66, .8); border-radius: 12px; }
 .ph-me[data-state~="turn"] .ph-me__id { border-color: var(--brass); box-shadow: var(--glow-turn); }
+.ph-me__id { position: relative; }
+.ph-me[data-state~="inrange"] .ph-me__id { border-color: var(--missed); box-shadow: var(--glow-range); }
+.ph-me__tag { position: absolute; left: 50%; top: -11px; transform: translateX(-50%); z-index: 3; padding: 0 8px; border-radius: 4px; white-space: nowrap;
+  background: var(--missed); color: var(--on-missed); font: 400 12px/18px var(--font-display); }
 .ph-me__txt { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .ph-me__name { font: 400 14px/16px var(--font-display); color: var(--brass); }
 .ph-me .opp__pic .bang-seat__portrait { width: 44px; height: 44px; }
