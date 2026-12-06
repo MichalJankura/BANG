@@ -141,6 +141,10 @@ button.bang-card { border: 0; padding: 0; background: none; font: inherit; color
 /* ---------- rozlozenie obrazovky ---------- */
 .game { min-height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4) var(--space-4); }
 .topbar { width: min(100%, 1280px); display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; min-height: 40px; }
+/* Na malých a nízkych obrazovkách sa stránka rolí; horná lišta (aj s tlačidlom Odísť) ostáva pri hornom okraji. */
+@media (max-height: 560px), (max-width: 820px) {
+  .topbar { position: sticky; top: 0; z-index: 25; padding: 4px 0; background: rgba(14, 9, 5, .9); backdrop-filter: blur(8px); }
+}
 .topbar .brand { color: var(--brass); }
 .topbar .bang-caption b { color: var(--parchment); }
 .topbar .goal { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); }

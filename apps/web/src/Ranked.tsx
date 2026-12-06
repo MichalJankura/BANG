@@ -241,7 +241,7 @@ export function SeatBadge({ badge }: { badge: { rankId: number; preferredRole: D
 }
 
 /** Pozapasova obrazovka: rozpis XP, zmena ratingu a animacia postupu (aj povysenia). */
-export function MatchResultModal({ result, onClose }: { result: MatchResult; onClose: () => void }) {
+export function MatchResultModal({ result, onClose, onLeave }: { result: MatchResult; onClose: () => void; onLeave?: () => void }) {
   const { tr } = useLang();
   const rn = useRankName();
   const x = result.xp;
@@ -321,6 +321,7 @@ export function MatchResultModal({ result, onClose }: { result: MatchResult; onC
         </div>
         <div className="bang-prompt__actions">
           <button ref={btn} className="bang-btn bang-btn--primary" type="button" onClick={onClose}>{tr('Pokračovať', 'Continue')}</button>
+          {onLeave && <button className="bang-btn bang-btn--on-paper" type="button" data-leave="room" onClick={onLeave}>{tr('Odísť z miestnosti', 'Leave the room')}</button>}
         </div>
       </div>
     </div>

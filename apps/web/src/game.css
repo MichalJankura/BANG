@@ -117,7 +117,7 @@
   .gb-hand .bang-card { transition-duration: var(--dur-instant); }
 }
 
-.gb-modal { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(8, 4, 2, .7); backdrop-filter: blur(3px); }
+.gb-modal { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; overflow-y: auto; overscroll-behavior: contain; background: rgba(8, 4, 2, .7); backdrop-filter: blur(3px); }
 .gb-dialog { width: min(92vw, 400px); box-sizing: border-box; padding: var(--space-4) var(--space-6) var(--space-6); text-align: center; background: var(--paper); color: var(--paper-ink); border-radius: var(--radius-plate); box-shadow: var(--shadow-card-fly); }
 .gb-dialog .bang-prompt__title { margin-bottom: var(--space-2); }
 .gb-ico--leave { color: var(--bang-text); }

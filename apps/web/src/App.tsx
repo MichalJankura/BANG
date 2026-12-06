@@ -202,7 +202,7 @@ export function App() {
           </div>
         </div>
       )}
-      {result && resultOpen && <MatchResultModal result={result} onClose={() => setResultOpen(false)} />}
+      {result && resultOpen && <MatchResultModal result={result} onClose={() => setResultOpen(false)} onLeave={() => void leaveRoom()} />}
       {result && !resultOpen && over && (
         <button type="button" className="bang-btn rk-reopen" onClick={() => setResultOpen(true)}><Medal size={16} />{tr('Vyúčtovanie XP', 'XP payout')}</button>
       )}
@@ -677,8 +677,16 @@ function Game({ view, lobby, act, onError, onLeave }: { view: GView; lobby: Lobb
             <div className="bang-prompt__actions">
               <button className="bang-btn bang-btn--primary" type="button" autoFocus onClick={() => act('start')}>{tr('Nová hra', 'New game')}</button>
               <button className="bang-btn bang-btn--on-paper" type="button" onClick={() => act('toLobby')}>{tr('Späť do lobby', 'Back to lobby')}</button>
+              <button className="bang-btn bang-btn--on-paper" type="button" data-leave="room" onClick={onLeave}>{tr('Odísť z miestnosti', 'Leave the room')}</button>
             </div>
-          ) : <p className="bang-prompt__body">{tr('Novú hru spúšťa zakladateľ.', 'The host starts a new game.')}</p>}
+          ) : (
+            <>
+              <p className="bang-prompt__body">{tr('Novú hru spúšťa zakladateľ.', 'The host starts a new game.')}</p>
+              <div className="bang-prompt__actions">
+                <button className="bang-btn bang-btn--on-paper" type="button" data-leave="room" onClick={onLeave}>{tr('Odísť z miestnosti', 'Leave the room')}</button>
+              </div>
+            </>
+          )}
         </Poster>
       );
     }
@@ -1118,10 +1126,10 @@ function Game({ view, lobby, act, onError, onLeave }: { view: GView; lobby: Lobb
       <div className="gb-dialog" role="alertdialog" aria-modal="true" aria-labelledby="gb-leave-t" onClick={e => e.stopPropagation()}>
         <div className="bang-prompt__kicker">{tr('Opustiť hru', 'Leave the game')}</div>
         <h2 id="gb-leave-t" className="bang-prompt__title">{tr('Si si istý?', 'Are you sure?')}</h2>
-        <p className="bang-prompt__body">{tr('Odídeš od stola. Ostatní hráči budú pokračovať a tvoje miesto prevzme bot.', 'You will leave the table. The other players will continue and a bot will take your seat.')}{lobby.host === lobby.me && tr(' Zakladateľom hry sa stane iný hráč.', ' Another player will become the host.')}</p>
+        <p className="bang-prompt__body">{view.winner ? tr('Hra už skončila. Opustíš miestnosť.', 'The game is over. You will leave the room.') : tr('Odídeš od stola. Ostatní hráči budú pokračovať a tvoje miesto prevzme bot.', 'You will leave the table. The other players will continue and a bot will take your seat.')}{lobby.host === lobby.me && tr(' Zakladateľom hry sa stane iný hráč.', ' Another player will become the host.')}</p>
         <div className="bang-prompt__actions">
-          <button className="bang-btn bang-btn--primary" type="button" autoFocus onClick={() => setLeaving(false)}>{tr('Zostať v hre', 'Stay in the game')}</button>
-          <button className="bang-btn bang-btn--on-paper" type="button" onClick={onLeave}>{tr('Áno, odísť', 'Yes, leave')}</button>
+          <button className="bang-btn bang-btn--primary" type="button" autoFocus onClick={() => setLeaving(false)}>{view.winner ? tr('Zostať', 'Stay') : tr('Zostať v hre', 'Stay in the game')}</button>
+          <button className="bang-btn bang-btn--on-paper" type="button" data-leave="confirm" onClick={onLeave}>{tr('Áno, odísť', 'Yes, leave')}</button>
         </div>
       </div>
     </div>
