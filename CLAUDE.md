@@ -40,6 +40,8 @@ apps/web/src/
   App.tsx                 routing cez hash, LobbyScreen, Game, plagáty, rozloženia phone/compact/wide
   Setup.tsx               výber rolí a postáv, FullscreenButton
   Home.tsx                úvod: režim Rýchla hra / Ranked, prezývka alebo účet, vytvorenie a pripojenie k stolu
+  Tables.tsx              tabuľa stolov (#/stoly): otvorené stoly ako plagáty Most Wanted, hľadanie podľa hostiteľa
+  DrawCheck.tsx           animácia ťahania na väzenie, barel, dynamit; useDrawGate zmrazí stôl, kým animácia beží
   account.ts, Ranked.tsx  stav účtu (relácia v localStorage), prihlásenie, profil, odznaky hodností, pozápasové vyúčtovanie
   Table.tsx, Mobile.tsx   detail hráča, ruka, náhľad karty, Drawer, Countdown
   voice.ts                WebRTC mesh, Web Audio, hlasitosti, chat (stav mimo Reactu)
@@ -61,7 +63,7 @@ tools/                    make-icons.mjs, mobile-e2e.mjs
 3. Ak sa verzia stavu líši a príkaz nie je setup (`SETUP_COMMANDS`), server ho odmietne. Inak `applyCommand`: klonuje stav, overí pravidlá, `run()` vyčerpá frontu po najbližší `pending`, zvýši verziu.
 4. `broadcast(room)` prepočíta časovače (`armResponse`, `armIdle`) a pošle každému `room` (lobby) a `view` (`setupViewFor` počas výberu, `viewFor` počas hry).
 5. Boti a časovače (`scheduleBots`, `armIdle`, `armResponse`) volajú `applyCommand` priamo na serveri.
-6. Lobby: `create`, `join`, `addBot`, `removeBot`, `kick`, `options`, `start`, `toLobby`, `leave`. Setup: súbežné `pickRole`, `pickChar`, `chooseChar` bez kontroly verzie.
+6. Lobby: `tables` (zoznam otvorených stolov), `create`, `join`, `addBot`, `removeBot`, `kick`, `options`, `start`, `toLobby`, `leave`. Setup: súbežné `pickRole`, `pickChar`, `chooseChar` bez kontroly verzie.
 7. Ranked: `auth` (register, login, resume, me, logout, setRole, leaderboard). Stôl s `ranked: true` púšťa len prihlásených, bez botov. Engine zbiera `state.stats`, server po konci hry raz zavolá `record_match` (rating a hodnosť počíta DB) a pošle `matchResult`. Detaily: `docs/RANKED-SPEC.md`, `docs/RANKED-AUDIT.md`.
 8. Hlas: server len preposiela SDP (`voice`, `rtc`), zvuk ide priamo medzi hráčmi. Chat ide cez server, neukladá sa.
 
@@ -83,6 +85,7 @@ Miestnosti sú len v pamäti servera, reštart ich zmaže. Hráč sa identifikuj
 
 ## Premenné prostredia servera
 
+- `DRAW_HOLD_MS`: ako dlho server drží hru po jednom ťahaní na väzenie, barel, dynamit (predvolene 5800, musí sedieť s dĺžkou animácie v `DrawCheck.tsx`).
 - `PORT`, `CARDS_DIR`, `MIN_PLAYERS`, `BOT_DELAY`, `RESPONSE_MS`, `IDLE_MS`, `RECONNECT_MS`, `MAX_ROOMS`, `MAX_SOCKETS_PER_IP`, `ALLOWED_ORIGINS`.
 - `TRUST_PROXY_HOPS`: počet proxy pred serverom. Na Renderi (premenná `RENDER`) je predvolená 3, lebo `X-Forwarded-For` tam má 3 záznamy (klient, okrajový server, vnútorný balancer).
 - `COOKIE_SECRET`: tajomstvo na podpis tokenu pre obrázky. Bez neho sa tokeny po reštarte zneplatnia.

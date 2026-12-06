@@ -7,7 +7,7 @@ import { Server, Socket } from 'socket.io';
 import type { JoinReq, Member, Room } from './types.js';
 import { iceServers } from './turn.js';
 import { streamAuth, streamEnabled } from './stream.js';
-import { TOO_MANY, httpLimit, assetLimit, rankAssetLimit, anonAssetLimit, tokenAssetLimit, handshakeLimit, eventLimit, ipEventLimit, rtcLimit, rtcIpLimit, chatLimit, chatIpLimit, createLimit, turnLimit, joinLimit } from './limits.js';
+import { TOO_MANY, httpLimit, assetLimit, rankAssetLimit, anonAssetLimit, tokenAssetLimit, handshakeLimit, eventLimit, ipEventLimit, rtcLimit, rtcIpLimit, chatLimit, chatIpLimit, createLimit, turnLimit, joinLimit, tablesLimit } from './limits.js';
 import { SavedRoom, Snapshot, loadLatest, makeSaver, storesFromEnv } from './persist.js';
 import { db, rankedEnabled, rankedStatus, type Profile } from './db.js';
 import { AuthError, BusyError, loginIpLimit, registerIpLimit, resumeIpLimit, register, login, resume, logout, setRole } from './auth.js';
@@ -252,6 +252,34 @@ function pickBot(r: Room): { m: Member; hp: number } | null {
   return best;
 }
 
+/** Porovnanie mien bez ohladu na velkost pismen a diakritiku. */
+const fold = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const TABLES_MAX = 60;
+
+/**
+ * Tabula stolov: otvorene stoly, ku ktorym sa da prisadnut. Lobby, ktore nie je plne, a rozbehnuta
+ * rychla hra, v ktorej je bot na nahradenie a niekto, kto pripojenie schvali. Len verejne udaje.
+ */
+function openTables(query: string) {
+  const q = fold(query.trim()).slice(0, 24);
+  const out: object[] = [];
+  for (const r of rooms.values()) {
+    const humans = r.members.filter(m => !m.bot && m.socket);
+    if (!humans.length || r.state?.winner) continue;
+    const playing = !!r.state;
+    if (playing ? r.ranked || !pickBot(r) || !approvers(r).length : r.members.length >= 7) continue;
+    const host = r.members.find(m => m.id === r.host)?.name ?? humans[0].name;
+    if (q && !fold(host).includes(q)) continue;
+    out.push({
+      code: r.code, host, players: r.members.length, humans: humans.length, bots: r.members.filter(m => m.bot).length, max: 7,
+      playing, ranked: !!r.ranked, goldRush: r.opts.goldRush, shadows: r.opts.shadows, touched: r.touched,
+    });
+  }
+  // najprv lobby (cakaju na hracov), v nich najnovsie
+  return (out as { playing: boolean; touched: number }[]).sort((a, b) => Number(a.playing) - Number(b.playing) || b.touched - a.touched)
+    .slice(0, TABLES_MAX).map(({ touched: _t, ...t }) => t);
+}
+
 /** Kto moze pripojenie schvalit: pripojeni ludia, zakladatel prvy. */
 function approvers(r: Room): Member[] {
   const humans = r.members.filter(m => !m.bot && m.socket);
@@ -361,7 +389,6 @@ function holdLeft(room: Room): number {
   return Math.max(0, (room.holdUntil ?? 0) - now);
 }
 
-
 /**
  * Neaktivny clovek by zablokoval celu hru (aj naschval). Ak sa po IDLE_MS nepohne, jeho tah za neho
  * odohra rovnaky nahodny bot ako pri botoch. IDLE_MS=0 to vypne.
@@ -459,7 +486,7 @@ io.on('connection', socket => {
   socket.on('disconnect', () => { const n = (sockPerIp.get(ip) ?? 1) - 1; if (n <= 0) sockPerIp.delete(ip); else sockPerIp.set(ip, n); });
 
   // Povolene udalosti a pocet ich argumentov (bez ack). Cokolvek ine sa zahodi, ack sa vzdy zjednoti na funkciu/undefined.
-  const ARITY: Record<string, number> = { auth: 1, create: 1, join: 1, addBot: 0, removeBot: 0, start: 0, toLobby: 0, cmd: 1, options: 1, kick: 1, joinAnswer: 1, joinCancel: 0, voice: 1, rtc: 1, chat: 1, leave: 1, shuffleLive: 1 };
+  const ARITY: Record<string, number> = { auth: 1, create: 1, join: 1, addBot: 0, removeBot: 0, start: 0, toLobby: 0, cmd: 1, options: 1, kick: 1, joinAnswer: 1, joinCancel: 0, tables: 1, voice: 1, rtc: 1, chat: 1, leave: 1, shuffleLive: 1 };
   socket.use((packet, next) => {
     const ev = String(packet[0]);
     const args = packet.slice(1);
@@ -597,6 +624,12 @@ io.on('connection', socket => {
     r.host = m.id; r.members.push(m); rooms.set(r.code, r);
     attach(r, m);
     ack?.({ ok: true, code: r.code });
+  });
+
+  on('tables', (data: unknown, ack?: (r: object) => void) => {
+    if (!tablesLimit.take(ip)) return ack?.({ error: TOO_MANY });
+    const q = fieldOf(data, 'q');
+    ack?.({ ok: true, tables: openTables(typeof q === 'string' ? q : '') });
   });
 
   on('join', async (data: unknown, ack?: (r: object) => void) => {

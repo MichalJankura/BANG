@@ -16,4 +16,5 @@ export const chatIpLimit = new RateLimiter(60, 10_000);
 export const createLimit = new RateLimiter(5, 60_000);     // zakladanie miestnosti na IP
 export const turnLimit = new RateLimiter(60, 3_600_000);    // vydanie TURN udajov na IP za hodinu (cela partia moze sediet za jednou IP)
 export const joinLimit = new RateLimiter(12, 60_000);      // hadanie kodov miestnosti na IP (anti brute-force)
+export const tablesLimit = new RateLimiter(30, 60_000);    // zoznam otvorenych stolov na IP (klient ho obnovuje kazdych ~6 s)
 export const TOO_MANY = 'Príliš veľa požiadaviek, skús o chvíľu';

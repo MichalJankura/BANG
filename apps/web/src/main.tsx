@@ -7,6 +7,7 @@ import './styles.css';
 import './rules.css';
 import './rules2.css';
 import './home.css';
+import './tables.css';
 import './game.css';
 import './lang.css';
 import './mobile.css';

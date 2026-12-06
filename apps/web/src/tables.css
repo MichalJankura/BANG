@@ -1,0 +1,117 @@
+/* Tabula stolov (Tables.tsx): otvorene stoly ako plagaty Most Wanted pribite na doske. Mobil je zaklad, sirsie okna pridavaju stlpce. */
+.tb-main { position: relative; flex: 1; overflow: hidden; background: var(--room);
+  padding: var(--space-4) max(var(--space-4), env(safe-area-inset-right)) max(var(--space-8), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left)); }
+.tb-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; user-select: none; }
+.tb-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; opacity: 0; transition: opacity 1.6s ease; }
+.tb-bg img.is-on { opacity: .62; }
+/* tien drzi citatelnost textu nad obrazkom; plagaty maju vlastny papier */
+.tb-bg__shade { position: absolute; inset: 0;
+  background: linear-gradient(to bottom, rgba(23,16,11,.88) 0, rgba(23,16,11,.55) 220px, rgba(23,16,11,.35) 55%, rgba(18,11,7,.85) 100%),
+    radial-gradient(ellipse 120% 70% at 50% 0%, transparent 40%, rgba(12,7,4,.6)); }
+
+.tb-wrap { position: relative; z-index: 1; width: 100%; max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-4); }
+
+.tb-head { display: grid; gap: var(--space-1); }
+.tb-back { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--space-3) 0 var(--space-2); margin-left: calc(-1 * var(--space-2));
+  border: 0; border-radius: var(--radius-card); background: none; color: var(--parchment-muted); font: 600 15px/1 var(--font-text); cursor: pointer; }
+.tb-back:hover { color: var(--lamp); }
+.tb-title { margin: 0; font: 400 38px/1.05 var(--font-display); color: var(--parchment); text-shadow: 0 2px 10px rgba(0,0,0,.7); }
+.tb-lead { margin: 0; max-width: 40ch; color: var(--parchment); opacity: .86; font: 400 15px/22px var(--font-text); text-shadow: 0 1px 6px rgba(0,0,0,.8); }
+
+/* hladanie: na mobile prilepene hore, aby ostalo po ruke pri dlhom zozname */
+.tb-tools { position: sticky; top: 0; z-index: 3; display: flex; align-items: flex-end; gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-4)); padding: var(--space-2) var(--space-4) var(--space-3);
+  background: linear-gradient(to bottom, rgba(23,16,11,.96) 70%, rgba(23,16,11,0)); }
+.tb-search { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.tb-search__label { font: 600 13px/18px var(--font-text); color: var(--brass); }
+.tb-search__box { display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-2) 0 var(--space-3);
+  background: var(--paper); color: var(--paper-ink-muted); border: 2px solid var(--wood-light); border-radius: var(--radius-card); box-shadow: inset 0 2px 6px rgba(42,26,15,.18); }
+.tb-search__box:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tb-search__box input { flex: 1; min-width: 0; height: 44px; border: 0; background: none; color: var(--paper-ink); font: 700 17px/1 var(--font-text); outline: none; }
+.tb-search__box input::placeholder { color: var(--paper-ink-muted); font-weight: 400; }
+.tb-search__box input::-webkit-search-cancel-button { display: none; }
+.tb-search__clear { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--paper-ink-muted); cursor: pointer; }
+.tb-refresh { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--line); border-radius: var(--radius-card);
+  background: var(--wood-dark); color: var(--brass); cursor: pointer; }
+.tb-refresh:hover { color: var(--lamp); background: var(--wood); }
+.tb-back:focus-visible, .tb-refresh:focus-visible, .tb-search__clear:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tb-refresh .is-spin { animation: tb-spin .8s linear infinite; }
+@keyframes tb-spin { to { transform: rotate(360deg); } }
+
+.tb-need .hm-card { background: color-mix(in srgb, var(--wood-dark) 92%, transparent); }
+.tb-error { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-card); background: rgba(195,54,31,.18); border: 1px solid var(--bang); color: var(--bang-text); }
+
+/* ---------- plagaty ---------- */
+.tb-grid { list-style: none; margin: 0; padding: var(--space-2) 0 0; display: grid; gap: var(--space-8) var(--space-6); grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.tb-poster { width: 100%; max-width: 380px; transform: rotate(var(--tilt, 0deg)); animation: tb-pin .5s cubic-bezier(.2,.9,.3,1.2) calc(var(--i, 0) * 60ms) both; }
+@keyframes tb-pin { from { opacity: 0; transform: translateY(-18px) rotate(calc(var(--tilt, 0deg) * 3)); } to { opacity: 1; transform: rotate(var(--tilt, 0deg)); } }
+
+/* papier: zazltnute okraje, skvrny a dvojity ramik ako na starej vyhlaske */
+.tb-paper { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2);
+  padding: var(--space-6) var(--space-4) var(--space-4); color: var(--paper-ink); border-radius: 3px;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(120,72,30,.16) 0 8%, transparent 20%),
+    radial-gradient(circle at 84% 70%, rgba(120,72,30,.13) 0 6%, transparent 18%),
+    radial-gradient(ellipse at 50% 50%, #f4e8cc 40%, #e2cc9c 82%, #c9a96d 100%);
+  box-shadow: inset 0 0 0 6px rgba(239,227,198,.0), inset 0 0 26px rgba(110,64,24,.45), 0 14px 28px rgba(0,0,0,.55), 0 2px 4px rgba(0,0,0,.4); }
+.tb-paper::before { content: ""; position: absolute; inset: 8px; border: 2px solid rgba(42,26,15,.55); outline: 1px solid rgba(42,26,15,.35); outline-offset: 3px; border-radius: 2px; pointer-events: none; }
+.tb-nail { position: absolute; top: 9px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; z-index: 1;
+  background: radial-gradient(circle at 35% 35%, #e8d7b0, #7a6a55 45%, #2b2118 80%); box-shadow: 0 2px 3px rgba(0,0,0,.55); }
+
+.tb-wanted { margin-top: var(--space-2); font: 400 30px/1 var(--font-display); letter-spacing: .02em; color: var(--paper-ink); text-transform: uppercase; }
+.tb-rule { width: 70%; height: 6px; border-top: 2px solid var(--paper-ink); border-bottom: 1px solid var(--paper-ink); opacity: .7; }
+.tb-role { font: 600 14px/18px var(--font-text); color: var(--paper-ink-muted); }
+.tb-host { margin: 0; max-width: 100%; font: 400 34px/1.1 var(--font-display); color: var(--suit-red); overflow-wrap: anywhere; text-wrap: balance; }
+
+/* sedem miest ako diery po gulkach: plne = clovek, svetlejsie = bot, prazdne = volne miesto */
+.tb-seats { display: flex; align-items: center; justify-content: center; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-1); }
+.tb-holes { display: flex; gap: 6px; }
+.tb-holes i { width: 16px; height: 16px; border-radius: 50%; border: 2px dashed rgba(42,26,15,.45); }
+.tb-holes i.is-human { border: 0; background: radial-gradient(circle at 40% 40%, #1d1410 0 45%, #4a3626 60%, rgba(42,26,15,.25) 72%); }
+.tb-holes i.is-bot { border: 0; background: radial-gradient(circle at 40% 40%, #7a6a55 0 45%, #a89275 60%, rgba(42,26,15,.18) 72%); }
+.tb-count { display: inline-flex; align-items: center; gap: 4px; font: 400 15px/1 var(--font-text); color: var(--paper-ink-muted); }
+.tb-count b { font: 700 20px/1 var(--font-text); color: var(--paper-ink); }
+.tb-sub { margin: 0; max-width: 32ch; font: 400 14px/20px var(--font-text); color: var(--paper-ink); }
+.tb-tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.tb-tags li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid rgba(42,26,15,.5); border-radius: var(--radius-sm); font: 600 12px/16px var(--font-text); color: var(--paper-ink); }
+.tb-tags li.is-ranked { background: var(--paper-ink); color: var(--lamp); border-color: var(--paper-ink); }
+.tb-join { width: 100%; min-height: 50px; margin-top: var(--space-2); font-size: 16px; }
+.tb-join:disabled { opacity: .5; cursor: not-allowed; }
+.tb-join:not(:disabled):active { transform: translateY(1px) scale(.99); }
+.tb-note { margin: 0; font: 400 13px/18px var(--font-text); color: var(--paper-ink-muted); }
+
+/* nacitanie: prazdne listy v tvare plagatu */
+.tb-poster.is-ghost { animation: none; }
+.tb-poster.is-ghost .tb-paper { height: 330px; opacity: .45; animation: tb-breathe 1.4s ease-in-out infinite alternate; }
+@keyframes tb-breathe { to { opacity: .25; } }
+
+.tb-empty { display: grid; justify-items: center; padding-top: var(--space-4); }
+.tb-empty__paper { max-width: 380px; transform: rotate(-1deg); gap: var(--space-3); padding-bottom: var(--space-6); }
+.tb-empty__paper p { margin: 0; max-width: 30ch; font: 400 15px/22px var(--font-text); }
+
+@media (min-width: 640px) {
+  .tb-main { padding-top: var(--space-6); }
+  .tb-title { font-size: 48px; }
+  .tb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tb-tools { position: static; margin: 0; padding: 0; background: none; max-width: 560px; }
+}
+@media (min-width: 980px) { .tb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1260px) { .tb-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tb-poster { max-width: 300px; } .tb-host { font-size: 30px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tb-poster, .tb-poster.is-ghost .tb-paper, .tb-refresh .is-spin { animation: none; }
+  .tb-bg img { transition: none; }
+}
+
+/* ---------- uvod: vstup na tabulu stolov ---------- */
+.hm-board { display: flex; align-items: center; gap: var(--space-4); width: 100%; min-height: 72px; padding: var(--space-3) var(--space-6); text-align: left; cursor: pointer;
+  color: var(--paper-ink); border: 0; border-radius: var(--radius-card);
+  background: radial-gradient(ellipse at 50% 50%, #f4e8cc 45%, #dcc394 100%); box-shadow: inset 0 0 18px rgba(110,64,24,.4), 0 8px 20px rgba(0,0,0,.45); }
+.hm-board:hover { box-shadow: inset 0 0 18px rgba(110,64,24,.4), 0 0 0 2px var(--brass), 0 8px 20px rgba(0,0,0,.45); }
+.hm-board:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.hm-board:active { transform: translateY(1px); }
+.hm-board__ico { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--paper-ink); color: var(--lamp); }
+.hm-board__txt { display: grid; gap: 2px; }
+.hm-board__txt b { font: 400 22px/1.15 var(--font-display); color: var(--suit-red); }
+.hm-board__txt small { font: 400 14px/19px var(--font-text); color: var(--paper-ink); }
+@media (max-width: 560px) { .hm-board { padding: var(--space-3) var(--space-4); } .hm-board__txt b { font-size: 20px; } }

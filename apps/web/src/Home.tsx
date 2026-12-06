@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Crosshair, Dices, DoorOpen, Gavel, IdCard, Medal, Star, Zap } from 'lucide-react';
+import { Crosshair, Dices, DoorOpen, Gavel, IdCard, Medal, ScrollText, Star, Zap } from 'lucide-react';
 import { call, saveMode, saveName, savedMode, savedName, socket } from './net';
 import { useAccount } from './account';
 import { AuthPanel, ProfileCard } from './Ranked';
@@ -7,6 +7,9 @@ import { trErr } from './i18nData';
 import { NavBar } from './Characters';
 import { useLang } from './i18n';
 import { roomFromUrl, stripRoomFromUrl } from './Invite';
+import { TablesBoard } from './Tables';
+
+export const TABLES_HASH = '#/stoly';
 
 type Act = (event: string, ...args: unknown[]) => Promise<{ ok?: boolean; error?: string; pending?: boolean }>;
 
@@ -47,6 +50,16 @@ export function Home({ act }: { act: Act }) {
   const [invited] = useState(() => roomFromUrl().length >= 4);
   const [trap, setTrap] = useState('');
   const [busy, setBusy] = useState<'create' | 'join' | null>(null);
+  /** kod stola, ku ktoremu sa prave pripaja z tabule stolov */
+  const [busyCode, setBusyCode] = useState<string | null>(null);
+  const [board, setBoard] = useState(() => location.hash === TABLES_HASH);
+  useEffect(() => {
+    const f = () => setBoard(location.hash === TABLES_HASH);
+    window.addEventListener('hashchange', f);
+    return () => window.removeEventListener('hashchange', f);
+  }, []);
+  const openBoard = () => { if (!ranked && name.trim()) saveName(name.trim()); location.hash = TABLES_HASH; };
+  const closeBoard = () => { location.hash = '#/'; };
   const [mode, setModeState] = useState(savedMode);
   const setMode = (m: 'quick' | 'ranked') => { setModeState(m); saveMode(m); };
   const acc = useAccount();
@@ -64,7 +77,7 @@ export function Home({ act }: { act: Act }) {
     return () => { socket.off('joinStatus', onStatus); socket.off('joinResult', onResult); };
   }, []);
 
-  const go = async (kind: 'create' | 'join') => {
+  const go = async (kind: 'create' | 'join', joinCode = code) => {
     if (busy) return;
     setBusy(kind);
     if (!ranked) saveName(name.trim());
@@ -72,10 +85,18 @@ export function Home({ act }: { act: Act }) {
     if (kind === 'join') setWait({ asking: null, host: true });
     const r = await (kind === 'create'
       ? act('create', { name: nm, hp: trap, ...(ranked ? { ranked: true } : {}) })
-      : act('join', { code, name: nm, hp: trap }));
+      : act('join', { code: joinCode, name: nm, hp: trap }));
     // Hra uz bezi: server ma zaznam o ziadosti, caka sa na schvalenie (joinStatus / joinResult). Inak overlay netreba.
     if (kind === 'join' && !r.pending) setWait(null);
+    // pri stole: po odchode z hry sa hrac vrati na uvod, nie na tabulu
+    if (r.ok && location.hash === TABLES_HASH) history.replaceState(null, '', location.pathname + location.search);
     setBusy(null);
+  };
+  const joinFromBoard = async (c: string) => {
+    if (busy) return;
+    setBusyCode(c);
+    await go('join', c);
+    setBusyCode(null);
   };
 
   const cancelWait = () => {
@@ -88,9 +109,30 @@ export function Home({ act }: { act: Act }) {
     setName(others[Math.floor(Math.random() * others.length)]);
   };
 
+  const nickField = (
+    <section className="hm-card hm-nick" aria-label={tr('Prezývka', 'Nickname')}>
+      <span className="bang-label hm-nick__label"><IdCard size={16} />{tr('Prezývka', 'Nickname')}</span>
+      <div className="hm-nick__row">
+        <input
+          value={name} maxLength={16} onChange={e => setName(e.target.value)}
+          placeholder={tr('Zadaj prezývku…', 'Enter a nickname…')} aria-label={tr('Prezývka', 'Nickname')} autoFocus={!board}
+        />
+        <button type="button" className="hm-mini" onClick={random} title={tr('Vygenerovať náhodnú prezývku', 'Generate a random nickname')}><Dices size={16} /><span>{tr('Náhodne', 'Random')}</span></button>
+      </div>
+    </section>
+  );
+
   return (
     <div className="ch-page hm-page">
       <NavBar active="lobby" />
+      {board ? (
+        <TablesBoard
+          onJoin={c => void joinFromBoard(c)} busyCode={busyCode} ready={ready} hasAccount={!!acc.profile} ranked={ranked} onBack={closeBoard}
+          nickField={ranked
+            ? <p className="hm-hint">{tr('V režime Ranked sa najprv prihlás na úvode.', 'In Ranked mode, sign in on the start page first.')}</p>
+            : nickField}
+        />
+      ) : (
       <main className="hm-main">
         <Backdrop />
         <div className="hm-glow hm-glow--gold" aria-hidden="true" />
@@ -121,20 +163,21 @@ export function Home({ act }: { act: Act }) {
           {ranked && acc.enabled !== false && !acc.profile && <AuthPanel />}
           {ranked && acc.profile && <ProfileCard profile={acc.profile} />}
 
-          {!ranked && <section className="hm-card hm-nick" aria-label={tr('Prezývka', 'Nickname')}>
-            <span className="bang-label hm-nick__label"><IdCard size={16} />{tr('Prezývka', 'Nickname')}</span>
-            <div className="hm-nick__row">
-              <input
-                value={name} maxLength={16} onChange={e => setName(e.target.value)}
-                placeholder={tr('Zadaj prezývku…', 'Enter a nickname…')} aria-label={tr('Prezývka', 'Nickname')} autoFocus
-              />
-              <button type="button" className="hm-mini" onClick={random} title={tr('Vygenerovať náhodnú prezývku', 'Generate a random nickname')}><Dices size={16} /><span>{tr('Náhodne', 'Random')}</span></button>
-            </div>
-          </section>}
+          {!ranked && nickField}
+
+          {(!ranked || acc.profile) && (
+            <button type="button" className="hm-board" onClick={openBoard}>
+              <span className="hm-board__ico" aria-hidden="true"><ScrollText size={22} /></span>
+              <span className="hm-board__txt">
+                <b>{tr('Pripojiť sa k stolu', 'Join a table')}</b>
+                <small>{tr('Vyber si z otvorených stolov na tabuli, bez kódu.', 'Pick from the open tables on the board, no code needed.')}</small>
+              </span>
+            </button>
+          )}
 
           {(!ranked || acc.profile) && <div className="hm-grid">
             <section className="hm-card" aria-labelledby="hm-join">
-              <div className="hm-card__head"><span id="hm-join" className="bang-label"><DoorOpen size={16} />{tr('Pripojiť sa k stolu', 'Join a table')}</span><span className="bang-label hm-dim">{tr('6-znakový kód', '6-character code')}</span></div>
+              <div className="hm-card__head"><span id="hm-join" className="bang-label"><DoorOpen size={16} />{tr('Pripojiť sa s kódom', 'Join with a code')}</span><span className="bang-label hm-dim">{tr('6-znakový kód', '6-character code')}</span></div>
               <label className="hm-field">
                 <span className="bang-label hm-dim">{tr('Kód miestnosti', 'Room code')}</span>
                 <input
@@ -146,7 +189,7 @@ export function Home({ act }: { act: Act }) {
               {invited && <p className="hm-hint hm-invited" role="status">{ranked ? tr('Dostal si pozvánku do stola. Ak je to ranked stôl, pripoj sa so svojím účtom.', 'You got an invite to a table. If it is a ranked table, join with your account.') : tr('Dostal si pozvánku do stola. Zadaj prezývku a pripoj sa.', 'You got an invite to a table. Enter a nickname and join.')}</p>}
               <p className="hm-hint">{tr('Kód ti pošle zakladateľ stola. Ukáže sa v strede stola v lobby.', 'The table host will send you the code. It shows in the middle of the table in the lobby.')}</p>
               <button type="button" className="bang-btn bang-btn--primary hm-big" disabled={!ready || code.length < 4 || !!busy} onClick={() => go('join')}>
-                {busy === 'join' ? tr('Pripájam…', 'Joining…') : <><Gavel size={18} />{tr('Pripojiť sa k stolu', 'Join the table')}</>}
+                {busy === 'join' ? tr('Pripájam…', 'Joining…') : <><Gavel size={18} />{tr('Pripojiť sa s kódom', 'Join with a code')}</>}
               </button>
             </section>
 
@@ -173,6 +216,7 @@ export function Home({ act }: { act: Act }) {
           </div>}
         </div>
       </main>
+      )}
       {wait && (
         <div className="gb-modal join-wait" role="presentation">
           <div className="gb-dialog" role="alertdialog" aria-modal="true" aria-labelledby="jw-t" aria-describedby="jw-d">
