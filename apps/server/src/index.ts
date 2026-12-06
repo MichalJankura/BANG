@@ -13,8 +13,8 @@ import { db, rankedEnabled, rankedStatus, type Profile } from './db.js';
 import { AuthError, BusyError, loginIpLimit, registerIpLimit, resumeIpLimit, register, login, resume, logout, setRole } from './auth.js';
 import { finalize, markLeft, newMatch, track } from './ranked.js';
 import {
-  RateLimiter, TOKEN_COOKIE, TRAP_PREFIX, ban, clientIp, CODE_LEN, cleanChat, cleanCode, cleanName, cookieOf, hashToken, isBanned, isBotAgent, parseCmd, resolveInside, robotsTxt, safePath,
-  securityHeaders, setTokenCookie, verifyToken,
+  RateLimiter, TOKEN_COOKIE, TRAP_PAGE, ban, clientIp, CODE_LEN, cleanChat, cleanCode, cleanName, cookieOf, hashToken, isBanned, isBotAgent, isTrapPath, parseCmd, resolveInside, robotsTxt, safePath,
+  securityHeaders, setTokenCookie, socketRejectReason, trapMayBan, verifyToken,
 } from './security.js';
 import {
   Command, RuleError, SETUP_COMMANDS, State, actor, applyCommand, botCommand, createGame, eligible, eliminate, renamePlayer, setupActors, setupViewFor, viewFor,
@@ -118,8 +118,13 @@ const http = createServer((req, res) => {
     if (isBanned(ip)) return deny(res, 403);
     if (!httpLimit.take(ip)) { res.setHeader('Retry-After', '60'); return deny(res, 429, 'Too many requests'); }
 
-    // Honeypot: odkaz je v HTML skryty, navstivi ho iba bot, ktory nerespektuje robots.txt.
-    if (url.startsWith(TRAP_PREFIX)) { ban(ip); return deny(res, 410); }
+    // Honeypot: skryty odkaz v HTML (navstivi ho len bot, ktory nerespektuje robots.txt) a sondy skenerov (/.env, /wp-login.php ...).
+    // Odpoved vyzera ako obycajna stranka, aby scraper nezistil, ze ho server odhalil; dalsie poziadavky uz dostanu 403.
+    if (isTrapPath(url)) {
+      if (trapMayBan(req)) banIp(ip, `http ${url.slice(0, 60)}`);
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
+      return res.end(req.method === 'HEAD' ? undefined : TRAP_PAGE);
+    }
     if (url === '/robots.txt') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end(robotsTxt()); }
     if (url.startsWith('/socket.io')) return deny(res, 404);
 
@@ -176,11 +181,20 @@ const io = new Server(http, {
     const origin = req.headers.origin;
     const hip = clientIp(req);
     if (isBanned(hip)) return cb('banned', false);
+    // Len prehliadac: skripty bez User-Agenta prehliadaca alebo bez Origin pri WebSockete (zoznam stolov, hadanie kodov) neprejdu.
+    if (socketRejectReason(req)) return cb('forbidden', false);
     if (!handshakeLimit.take(hip)) return cb('rate', false);
     if (!origin) return cb(null, true);
     try { cb(null, new URL(origin).host === req.headers.host || ALLOWED_ORIGINS.has(origin)); } catch { cb(null, false); }
   },
 });
+
+/** Zakaz IP z honeypotu: zapise sa, a vsetky jej otvorene spojenia sa hned odpoja. */
+function banIp(ip: string, why: string) {
+  const ms = ban(ip);
+  console.warn(`Honeypot: zakaz ${ip} na ${Math.round(ms / 60_000)} min (${why})`);
+  for (const s of io.sockets.sockets.values()) if (clientIp(s.request) === ip) s.disconnect(true);
+}
 
 const MAX_ROOMS = Number(process.env.MAX_ROOMS ?? 200);
 const MAX_SOCKETS_PER_IP = Number(process.env.MAX_SOCKETS_PER_IP ?? 12);
@@ -547,7 +561,7 @@ io.on('connection', socket => {
   const inRanked = () => !!room?.ranked && !!me && room.members.includes(me) && !me.bot;
 
   on('auth', (data: unknown, ack?: (r: object) => void) => {
-    if (trapped(data)) { ban(ip); socket.disconnect(); return; }
+    if (trapped(data)) { banIp(ip, 'form'); return; }
     if (!rankedEnabled) return ack?.({ error: 'Ranked režim nie je na tomto serveri zapnutý' });
     const op = fieldOf(data, 'op');
     const task = async () => {
@@ -607,7 +621,7 @@ io.on('connection', socket => {
   });
 
   on('create', async (data: unknown, ack?: (r: object) => void) => {
-    if (trapped(data)) { ban(ip); socket.disconnect(); return; }
+    if (trapped(data)) { banIp(ip, 'form'); return; }
     if (!createLimit.take(ip)) return ack?.({ error: TOO_MANY });
     const ranked = fieldOf(data, 'ranked') === true;
     if (ranked) {
@@ -633,7 +647,7 @@ io.on('connection', socket => {
   });
 
   on('join', async (data: unknown, ack?: (r: object) => void) => {
-    if (trapped(data)) { ban(ip); socket.disconnect(); return; }
+    if (trapped(data)) { banIp(ip, 'form'); return; }
     if (!joinLimit.take(ip)) return ack?.({ error: TOO_MANY });
     await authP;
     const r = rooms.get(cleanCode(fieldOf(data, 'code')));

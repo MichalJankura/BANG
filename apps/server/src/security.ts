@@ -127,33 +127,99 @@ export function clientIp(req: IncomingMessage): string {
 
 // ---------- boti a AI crawlery ----------
 
-const AI_AGENTS = [
-  'GPTBot', 'ChatGPT-User', 'OAI-SearchBot', 'ClaudeBot', 'Claude-Web', 'anthropic-ai', 'CCBot', 'Bytespider', 'PerplexityBot',
-  'Google-Extended', 'Amazonbot', 'Applebot-Extended', 'cohere-ai', 'Diffbot', 'FacebookBot', 'meta-externalagent', 'ImagesiftBot',
-  'Omgilibot', 'Timpibot', 'YouBot', 'PetalBot', 'AhrefsBot', 'SemrushBot', 'MJ12bot', 'DotBot', 'Scrapy', 'HTTrack', 'python-requests',
-  'curl/', 'wget/', 'Go-http-client', 'node-fetch', 'axios/', 'okhttp', 'libwww-perl', 'HeadlessChrome', 'PhantomJS',
+/** AI crawlery: robots.txt im zakazuje cely web a server ich odmieta. */
+const AI_BOTS = [
+  'GPTBot', 'ChatGPT-User', 'ChatGPT-Agent', 'OAI-SearchBot', 'ClaudeBot', 'Claude-Web', 'Claude-User', 'Claude-SearchBot', 'anthropic-ai',
+  'CCBot', 'Bytespider', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'GoogleOther', 'Amazonbot', 'Applebot-Extended',
+  'cohere-ai', 'cohere-training-data-crawler', 'Diffbot', 'FacebookBot', 'meta-externalagent', 'Meta-ExternalFetcher', 'ImagesiftBot',
+  'Omgilibot', 'Timpibot', 'YouBot', 'Ai2Bot', 'MistralAI-User', 'DuckAssistBot', 'Kangaroo Bot', 'Webzio-Extended', 'PanguBot',
+  'img2dataset', 'Firecrawl', 'Crawl4AI', 'ia_archiver', 'archive.org_bot',
 ];
-const AI_RE = new RegExp(AI_AGENTS.map(a => a.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|'), 'i');
+/** Ostatne automaty: SEO crawlery, HTTP kniznice, headless prehliadace a skenery zranitelnosti. */
+const OTHER_BOTS = [
+  'PetalBot', 'AhrefsBot', 'SemrushBot', 'MJ12bot', 'DotBot', 'BLEXBot', 'DataForSeoBot', 'Scrapy', 'HTTrack', 'Nutch',
+  'python-requests', 'python-urllib', 'aiohttp', 'httpx', 'Python/', 'curl/', 'wget/', 'Go-http-client', 'node-fetch', 'undici',
+  'node-XMLHttpRequest', 'axios/', 'got (', 'okhttp', 'Java/', 'Apache-HttpClient', 'libwww-perl', 'Ruby', 'PostmanRuntime', 'insomnia',
+  'Deno/', 'Bun/', 'HeadlessChrome', 'PhantomJS', 'Puppeteer', 'Playwright', 'Selenium', 'webdriver',
+  'zgrab', 'masscan', 'Nmap', 'Nikto', 'sqlmap', 'Nuclei', 'WPScan', 'gobuster', 'dirbuster', 'ffuf', 'feroxbuster',
+];
+const AI_RE = new RegExp([...AI_BOTS, ...OTHER_BOTS].map(a => a.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|'), 'i');
 
 export const isBotAgent = (ua: string | undefined) => !ua || ua.length < 8 || AI_RE.test(ua);
 
-/** robots.txt: AI crawlery maju zakaz, ostatnym sa zakazuje len honeypot. */
+/**
+ * Prisnejsi test pre Socket.IO: vsetky bezne prehliadace (Chrome, Safari, Firefox, Edge, Samsung, WebView) zacinaju
+ * "Mozilla/5.0 (". Pre HTTP sa to nevyzaduje, aby nahlady odkazov (WhatsApp, Telegram, Discord) dostali stranku.
+ */
+export const isBrowserAgent = (ua: string | undefined) => !isBotAgent(ua) && /^Mozilla\/5\.0 \(/.test(ua!) && !/compatible;|bot\/|crawler|spider|preview|fetcher/i.test(ua!);
+
+/** robots.txt: AI crawlery maju zakaz celeho webu, ostatnym sa zakazuje honeypot a obrazky. */
 export function robotsTxt(): string {
-  const ai = ['GPTBot', 'ChatGPT-User', 'OAI-SearchBot', 'ClaudeBot', 'Claude-Web', 'anthropic-ai', 'CCBot', 'Bytespider', 'PerplexityBot',
-    'Google-Extended', 'Amazonbot', 'Applebot-Extended', 'cohere-ai', 'Diffbot', 'FacebookBot', 'meta-externalagent', 'ImagesiftBot'];
-  return [...ai.map(a => `User-agent: ${a}\nDisallow: /\n`), 'User-agent: *\nDisallow: /trap/\nDisallow: /cards/\nDisallow: /ranks/\n'].join('\n');
+  return [...AI_BOTS.map(a => `User-agent: ${a}\nDisallow: /\n`), `User-agent: *\nDisallow: ${TRAP_PREFIX}\nDisallow: /cards/\nDisallow: /ranks/\nDisallow: /socket.io/\n`].join('\n');
 }
 
-/** Honeypot: IP, ktora navstivi skrytu pascu, dostane na hodinu zakaz. */
-const banned = new Map<string, number>();
-setInterval(() => { const t = Date.now(); for (const [k, v] of banned) if (v < t) banned.delete(k); }, 60_000).unref();
+// ---------- honeypot ----------
+
 export const TRAP_PREFIX = '/trap/';
-export function ban(ip: string, ms = 3_600_000) { banned.set(ip, Date.now() + ms); }
+
+/**
+ * Cesty, ktore clovek v tejto hre nikdy neotvori: skryty odkaz z index.html (/trap/) a typicke sondy skenerov
+ * a scraperov (WordPress, PHP, .env, .git, admin rozhrania). Web pouziva hash routing a nema ziadne PHP.
+ */
+const PROBE_RE = /^\/(?:\.env|\.git|\.svn|\.hg|\.aws|\.ssh|\.DS_Store|\.htaccess|\.htpasswd|wp-|wordpress|phpmyadmin|pma\b|xmlrpc|cgi-bin|server-status|actuator|vendor\/phpunit|boaform|HNAP1|owa\/|autodiscover|backup|dump|db\.sql|config\.(?:php|json|yml|yaml)|admin(?:\.php|istrator)?(?:\/|$))|\.(?:php\d?|asp|aspx|jsp|cgi|env|sql|bak|old|swp)$/i;
+
+export const isTrapPath = (url: string) => url.startsWith(TRAP_PREFIX) || PROBE_RE.test(url);
+
+/**
+ * Smie navsteva pasce viest k zakazu? Nie, ak poziadavku spustila cudzia stranka (<img src="/trap/...">,
+ * odkaz na inom webe): inak by si utocnik mohol nechat zakazat IP lubovolneho navstevnika. Prehliadace to oznacia
+ * hlavickou Sec-Fetch-Site, scrapery ju spravidla neposielaju vobec.
+ */
+export const trapMayBan = (req: IncomingMessage) => req.headers['sec-fetch-site'] !== 'cross-site';
+
+/** IP, ktora spadla do pasce, dostane zakaz: prvy raz na hodinu, opakovane na den. */
+const banned = new Map<string, number>();
+const strikes = new Map<string, { n: number; reset: number }>();
+setInterval(() => {
+  const t = Date.now();
+  for (const [k, v] of banned) if (v < t) banned.delete(k);
+  for (const [k, v] of strikes) if (v.reset < t) strikes.delete(k);
+}, 60_000).unref();
+const BAN_MS = 3_600_000, REPEAT_BAN_MS = 24 * 3_600_000, MAX_BANNED = 50_000;
+
+export function ban(ip: string, ms?: number): number {
+  const t = Date.now();
+  const s = strikes.get(ip);
+  const n = s && s.reset > t ? s.n + 1 : 1;
+  strikes.set(ip, { n, reset: t + 7 * 24 * 3_600_000 });
+  const len = ms ?? (n > 1 ? REPEAT_BAN_MS : BAN_MS);
+  // Ochrana pamate pri zaplave z mnohych adries: najstarsi zaznam ustupi.
+  if (banned.size >= MAX_BANNED && !banned.has(ip)) banned.delete(banned.keys().next().value as string);
+  banned.set(ip, Math.max(banned.get(ip) ?? 0, t + len));
+  return len;
+}
 export function isBanned(ip: string): boolean {
   const until = banned.get(ip);
   if (!until) return false;
   if (until < Date.now()) { banned.delete(ip); return false; }
   return true;
+}
+
+/** Odpoved pasce: vyzera ako obycajna prazdna stranka, scraper nepozna, ze bol odhaleny. */
+export const TRAP_PAGE = '<!doctype html><html lang="sk"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>Archív</title></head><body><p>Archív je prázdny.</p></body></html>';
+
+// ---------- handshake Socket.IO ----------
+
+/**
+ * Pripojenie k Socket.IO musi prist z prehliadaca: znamy User-Agent prehliadaca, pri WebSockete hlavicka Origin
+ * (prehliadac ju posiela vzdy, Node klienti nie) a ziadna cross-site poziadavka. Origin sa porovnava zvlast v index.ts.
+ * Vrati dovod odmietnutia alebo null.
+ */
+export function socketRejectReason(req: IncomingMessage): string | null {
+  if (!isBrowserAgent(req.headers['user-agent'])) return 'agent';
+  if (req.headers['sec-fetch-site'] === 'cross-site') return 'cross-site';
+  if (String(req.headers.upgrade ?? '').toLowerCase() === 'websocket' && !req.headers.origin) return 'origin';
+  return null;
 }
 
 // ---------- validacia vstupov od klienta ----------

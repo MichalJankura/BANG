@@ -101,4 +101,5 @@ Miestnosti sú len v pamäti servera, reštart ich zmaže. Hráč sa identifikuj
 - XP a rating sa nikdy nepočítajú v prehliadači. Nové štatistiky patria do `engine.ts` (`st(s, id)`), body do `xp.ts`, zápis do `ranked.ts` a SQL funkcie `record_match`.
 - Hodnosti sú na dvoch miestach: `engine/src/ranks.ts` a tabuľka `ranks` v migrácii. Pri zmene upraviť obe. `iconKey` je názov súboru v `assets/ranks` bez prípony.
 - Server blokuje User-Agenty botov (aj `curl`), pri ručnom teste treba hlavičku prehliadača.
+- Socket.IO prijme len prehliadač (User-Agent `Mozilla/5.0 (`, pri WebSockete hlavička `Origin`). Honeypot (`/trap/`, sondy ako `/.env`, `/wp-login.php`, `*.php`) a skryté pole `website` zakážu IP na hodinu, opakovane na deň. Pri ručnom teste z jednej IP to zablokuje aj prehliadač, pomôže reštart servera.
 - Vo `voice.ts` si zvukový kanál vytvára len ten, kto posiela ponuku. Odpovedajúci si ho berie z ponuky (`makePeer(id, offerer)`).
