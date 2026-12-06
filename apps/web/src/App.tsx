@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { CHARACTERS, isBlue, type Card, type Command, type PlayerView, type Winner } from '@bang/engine';
+import { CHARACTERS, isBlue, type Card, type Command, type DrawEvent, type PlayerView, type Winner } from '@bang/engine';
 import { GView, Lobby, View, call, finishPendingLeave, leaveRoom, saveCode, savedCode, savedName, sendCmd, socket } from './net';
 import { SetupScreen } from './Setup';
 import { CharactersPage } from './Characters';
@@ -17,7 +17,7 @@ import { HandPanel, Orbit, OppToken, ShelfPanel, orbitPos } from './phone';
 import { SeatDetail, type DetailAnchor } from './Table';
 import { GoldRushPage } from './GoldRush';
 import { FlightLayer, useFlights } from './Flights';
-import { DrawCheck } from './DrawCheck';
+import { DrawCheck, useDrawGate } from './DrawCheck';
 import { SoundSwitch } from './SoundSwitch';
 import { useGameSounds } from './sound';
 import { EquipView, Gold } from './Cards';
@@ -261,7 +261,15 @@ function winnerText(w: Winner, en: boolean) {
   return w === 'sceriffo' ? <>Vyhráva <b>Šerif</b></> : w === 'fuorilegge' ? <>Vyhrávajú <b>Banditi</b></> : <>Vyhráva <b>Odpadlík</b></>;
 }
 
-function Game({ view, lobby, act, onError, onLeave }: { view: GView; lobby: Lobby; act: Act; onError: (m: string) => void; onLeave: () => void }) {
+type GameProps = { view: GView; lobby: Lobby; act: Act; onError: (m: string) => void; onLeave: () => void };
+
+/** Hra so zmrazenim stola pocas animacie tahania (vazenie, barel, dynamit): najprv animacia, potom dalsi stav. */
+function Game(props: GameProps) {
+  const gate = useDrawGate(props.view);
+  return <GameBoard {...props} view={gate.view} live={props.view} drawEv={gate.ev} onDrawDone={gate.done} />;
+}
+
+function GameBoard({ view, live, drawEv, onDrawDone, lobby, act, onError, onLeave }: GameProps & { live: GView; drawEv: DrawEvent | null; onDrawDone: () => void }) {
   const { tr, lang } = useLang();
   const layout = useLayout();
   const narrow = useNarrow(1100);
@@ -344,7 +352,8 @@ function Game({ view, lobby, act, onError, onLeave }: { view: GView; lobby: Lobb
   const pd = view.pending;
   const mine = !!pd && pd.player === view.me;
   const myTurn = !pd && view.turn.player === view.me && view.turn.phase === 'play' && !view.winner;
-  const send = async (cmd: Command) => { const r = await sendCmd(view, cmd); if (r.error) onError(r.error); };
+  // verzia z najnovsieho stavu (zobrazeny moze byt pocas animacie zmrazeny)
+  const send = async (cmd: Command) => { if (drawEv) return; const r = await sendCmd(live, cmd); if (r.error) onError(r.error); };
   const gr = view.opts.goldRush;
   /** Dovod z enginu ako veta. */
   const whyText = (w: Why | undefined, who = ''): string => {
@@ -1226,7 +1235,7 @@ function Game({ view, lobby, act, onError, onLeave }: { view: GView; lobby: Lobb
       )}
     </>
   );
-  const previewEl = <><CardPreview data={preview} onClose={() => setPreview(null)} /><FlightLayer flights={fl.flights} done={fl.done} /><DrawCheck view={view} /></>;
+  const previewEl = <><CardPreview data={preview} onClose={() => setPreview(null)} /><FlightLayer flights={fl.flights} done={fl.done} /><DrawCheck ev={drawEv} view={live} onDone={onDrawDone} /></>;
   const detailP = detail ? byId(detail.id) : undefined;
   const closeDetail = useCallback(() => setDetail(null), []);
   const detailEl = detail && detailP && (

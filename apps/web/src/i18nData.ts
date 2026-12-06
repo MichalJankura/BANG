@@ -269,7 +269,7 @@ const ERR: Record<string, string> = {
   'Bota počas hry vyhodiť nejde': 'A bot cannot be removed during a game', 'Prázdna správa': 'Empty message',
   'Zakladateľ ťa vyhodil z miestnosti': 'The host removed you from the room', 'Počas hry sa už nedá vyhodiť': 'Players cannot be removed during a game', 'Sám seba vyhodiť nemôžeš': 'You cannot remove yourself', 'Hráč už nie je v miestnosti': 'That player is no longer in the room',
   'Nie si v miestnosti': 'You are not in a room', 'Toto môže len zakladateľ': 'Only the host can do this', 'Hra ešte beží': 'The game is still running', 'Hra nebeží': 'The game is not running',
-  'Stav sa medzitým zmenil, skús znova': 'The state changed in the meantime, try again', 'Chyba servera': 'Server error', 'Príliš veľa požiadaviek, skús o chvíľu': 'Too many requests, try again in a moment', 'Server je plný, skús neskôr': 'Server is full, try again later', 'Už si v miestnosti': 'You are already in a room', 'Túto kartu teraz nemôžeš zahrať.': 'You cannot play this card now',
+  'Stav sa medzitým zmenil, skús znova': 'The state changed in the meantime, try again', 'Počkaj, kým dobehne animácia': 'Wait for the animation to finish', 'Chyba servera': 'Server error', 'Príliš veľa požiadaviek, skús o chvíľu': 'Too many requests, try again in a moment', 'Server je plný, skús neskôr': 'Server is full, try again later', 'Už si v miestnosti': 'You are already in a room', 'Túto kartu teraz nemôžeš zahrať.': 'You cannot play this card now',
 };
 
 export function trErr(t: string): string {

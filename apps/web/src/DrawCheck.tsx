@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SUIT_SYMBOL, rankLabel, type Card, type DrawEvent, type DrawKind, type GameView } from '@bang/engine';
 import { CardView } from './Cards';
@@ -14,7 +14,7 @@ import { useLayout } from './device';
 const Z = '︎';
 const sym = (c: Card) => `${SUIT_SYMBOL[c.suit]}${Z}`;
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const MAX_QUEUE = 3;
+const MAX_QUEUE = 8;
 /** dlzka prehravania v nasobkoch s: odchod kariet konci okolo 4.75, potom sa overlay zrusi */
 const TOTAL = 5.15;
 
@@ -26,34 +26,71 @@ const life = (n: number, lang: string) => lang === 'sk' ? (n === 1 ? 'život' : 
 /** Zastupna karta, ked sa tahalo na schopnost (Jourdonnais ma barel bez karty). */
 const BARREL_STUB: Card = { id: -1, type: 'barile', suit: 'hearts', rank: 12 };
 
-export function DrawCheck({ view }: { view: GameView }) {
-  const seen = useRef(Math.max(0, ...view.draws.map(e => e.seq)));
-  const [queue, setQueue] = useState<DrawEvent[]>([]);
-  const [cur, setCur] = useState<DrawEvent | null>(null);
+const maxSeq = (v: GameView) => Math.max(0, ...(v.draws ?? []).map(e => e.seq));
 
-  useEffect(() => {
-    const max = Math.max(0, ...view.draws.map(e => e.seq));
-    if (max < seen.current) seen.current = 0; // nova hra v tej istej miestnosti: poradie zacina odznova
-    const fresh = view.draws.filter(e => e.seq > seen.current);
-    if (!fresh.length) return;
-    seen.current = max;
-    if (typeof document !== 'undefined' && document.hidden) return; // skrytej karte nema zmysel hrat animaciu
-    setQueue(q => [...q, ...fresh].slice(-MAX_QUEUE));
-  }, [view.draws]);
+interface Gate<V> {
+  /** posledny pohlad zo servera, ktory gate uz spracoval */
+  last: V;
+  /** predchadzajuci zivy pohlad (stav tesne pred novym tahanim) */
+  prev: V;
+  seen: number;
+  queue: DrawEvent[];
+  /** zmrazeny pohlad, ktory sa ukazuje, kym bezia animacie; null = ukazuje sa zivy */
+  frozen: V | null;
+  /** zivy pohlad po skonceni animacii (s odpoctom posunutym o cas animacie), aby objekt ostal stabilny */
+  released: V | null;
+  at: number;
+}
 
-  useEffect(() => {
-    if (!cur && queue.length) { setCur(queue[0]); setQueue(queue.slice(1)); }
-  }, [cur, queue]);
+/**
+ * Brana animacii tahania. Ked pride pohlad s novym tahanim, stol ostane v stave pred nim (zmrazeny pohlad),
+ * animacie sa prehraju jedna po druhej a az potom sa ukaze najnovsi stav. Server medzitym hru drzi (holdLeft),
+ * takze tah sa pocas animacie neposunie. Skryta karta prehliadaca animacie preskakuje.
+ */
+export function useDrawGate<V extends GameView & { responseMs?: number }>(live: V): { view: V; ev: DrawEvent | null; done: () => void } {
+  const g = useRef<Gate<V> | null>(null);
+  const [, bump] = useState(0);
+  if (!g.current) g.current = { last: live, prev: live, seen: maxSeq(live), queue: [], frozen: null, released: null, at: Date.now() };
+  const st = g.current;
+  if (st.last !== live) {
+    const max = maxSeq(live);
+    if (max < st.seen) st.seen = 0; // nova hra v tej istej miestnosti: poradie zacina odznova
+    const fresh = (live.draws ?? []).filter(e => e.seq > st.seen);
+    st.seen = Math.max(st.seen, max);
+    const hidden = typeof document !== 'undefined' && document.hidden;
+    if (fresh.length && !hidden) {
+      st.queue = [...st.queue, ...fresh].slice(-MAX_QUEUE);
+      if (!st.frozen) st.frozen = st.prev;
+    }
+    st.prev = live;
+    st.last = live;
+    st.released = null;
+    st.at = Date.now();
+  }
+  const done = useCallback(() => {
+    const s = g.current!;
+    s.queue = s.queue.slice(1);
+    if (!s.queue.length && s.frozen) {
+      s.frozen = null;
+      // odpocet reakcie bezal uz pocas animacie (server ho o nu predlzil): ukaz zvysok
+      const v = s.last, gone = Date.now() - s.at;
+      s.released = v.responseMs !== undefined ? { ...v, responseMs: Math.max(0, v.responseMs - gone) } : v;
+    }
+    bump(n => n + 1);
+  }, []);
+  return { view: st.frozen ?? st.released ?? live, ev: st.queue[0] ?? null, done };
+}
 
-  if (!cur) return null;
-  return createPortal(<Scene key={cur.seq} ev={cur} view={view} onDone={() => setCur(null)} />, document.body);
+/** Animacia jedneho tahania nad stolom. Brana (useDrawGate) urcuje, ktora sa prave hra. */
+export function DrawCheck({ ev, view, onDone }: { ev: DrawEvent | null; view: GameView; onDone: () => void }) {
+  if (!ev) return null;
+  return createPortal(<Scene key={ev.seq} ev={ev} view={view} onDone={onDone} />, document.body);
 }
 
 function Scene({ ev, view, onDone }: { ev: DrawEvent; view: GameView; onDone: () => void }) {
   const { tr, lang } = useLang();
   const layout = useLayout();
   const root = useRef<HTMLDivElement>(null);
-  const born = useRef(Date.now());
   // onDone sa pri kazdom vykresleni rodica vytvara znova; casovac sa nesmie kvoli tomu restartovat
   const done = useRef(onDone);
   done.current = onDone;
@@ -67,19 +104,12 @@ function Scene({ ev, view, onDone }: { ev: DrawEvent; view: GameView; onDone: ()
   const two = ev.cards.length > 1;
   const subject = ev.subject ?? BARREL_STUB;
 
-  // dlzka: s animaciami cely scenar, bez nich staci kratko ukazat vysledok
+  // Dlzka je rovnaka pre vsetkych (aj bez animacii), aby hra pri stole pokracovala naraz. Zatvorit sa neda:
+  // tah stoji, kym scena nedobehne (server drzi hru rovnako dlho, DRAW_HOLD_MS).
   useEffect(() => {
-    const ms = calm ? 2600 : Math.round(TOTAL * s * 1000);
-    const t = setTimeout(finish, ms);
+    const t = setTimeout(finish, Math.round(TOTAL * s * 1000));
     return () => clearTimeout(t);
-  }, [calm, s, finish]);
-
-  // Escape / Enter zatvoria, ako dotyk
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'Enter') finish(); };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [finish]);
+  }, [s, finish]);
 
   // dráhy letu z miest, kde karty naozaj su (hrac, balik, odhadzovaci balik), do ich miest v duele
   useLayoutEffect(() => {
@@ -147,8 +177,7 @@ function Scene({ ev, view, onDone }: { ev: DrawEvent; view: GameView; onDone: ()
   const goodIdx = ev.pick;
   return (
     <div ref={root} className="dc" data-kind={ev.kind} data-out={out} data-two={two ? 2 : 1} data-layout={layout} data-calm={calm ? 1 : 0}
-      style={{ '--s': s } as CSSProperties} role="status" aria-live="polite"
-      onClick={() => { if (Date.now() - born.current > 350) finish(); }}>
+      style={{ '--s': s } as CSSProperties} role="status" aria-live="polite">
       <div className="dc-lamp" />
       <div className="dc-stage">
         <div className="dc-tab">{tr(`${name} ťahá na ${kindWord}`, `${name} draws for ${kindWord}`)}</div>
@@ -193,7 +222,6 @@ function Scene({ ev, view, onDone }: { ev: DrawEvent; view: GameView; onDone: ()
           <p>{text.p}</p>
           <div className="dc-stamp">{text.stamp}</div>
         </div>
-        <p className="dc-hint">{tr('Ťuknutím zavrieš', 'Tap to close')}</p>
       </div>
       {ev.kind === 'barrel' && <div className="dc-bullet" />}
       {ev.kind === 'dynamite' && <><div className="dc-flash" /><div className="dc-shock" />

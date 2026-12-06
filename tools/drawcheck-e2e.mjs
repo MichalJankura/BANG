@@ -8,13 +8,14 @@ const URL_ = process.env.URL ?? 'http://localhost:3101';
 const SHOTS = process.env.SHOTS;
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 const UA_DESK = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
-const SIZES = [
+const ALL_SIZES = [
   { name: 'phone 390x844', w: 390, h: 844, mobile: true },
   { name: 'phone-small 320x568', w: 320, h: 568, mobile: true },
   { name: 'phone-landscape 844x390', w: 844, h: 390, mobile: true },
   { name: 'tablet 820x1180', w: 820, h: 1180, mobile: true },
   { name: 'desktop 1280x800', w: 1280, h: 800, mobile: false },
 ];
+const SIZES = process.env.ONLY ? ALL_SIZES.filter(z => z.name.startsWith(process.env.ONLY)) : ALL_SIZES;
 const b = await chromium.launch({ ...(process.env.PLAYWRIGHT_CHROMIUM ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ['--no-sandbox'] } : {}) });
 let fails = 0;
 const ok = (c, msg) => { if (!c) fails++; console.log((c ? '  ok   ' : '  FAIL ') + msg); };
@@ -123,17 +124,17 @@ for (const sz of SIZES) {
     ok(!(await p.$('.dc')), `${c.id}: zavrelo sa samo`);
   }
 
-  // tuknutie zavrie, ale nie hned (ochrana pred nahodnym dotykom)
-  await p.waitForFunction(() => !document.querySelector('.dc'));
+  // tuknutie animaciu nezavrie: hra pokracuje az po jej dobehnuti
+  await p.waitForFunction(() => !document.querySelector('.dc'), null, { timeout: 9000 });
   await inject(p, [{ ...CASES[1], who: 'other' }]);
   await p.waitForSelector('.dc');
   await p.waitForTimeout(700);
   await (sz.mobile ? p.touchscreen.tap(sz.w / 2, 24) : p.mouse.click(sz.w / 2, 24));
   await p.waitForTimeout(250);
-  ok(!(await p.$('.dc')), 'tuknutie zavrie animaciu');
+  ok(!!(await p.$('.dc')), 'tuknutie animaciu nezavrie');
 
   // radenie: tri udalosti naraz sa prehraju jedna po druhej, nie navrch sebe, a ta istá sa neprehra znova
-  await p.waitForFunction(() => !document.querySelector('.dc'));
+  await p.waitForFunction(() => !document.querySelector('.dc'), null, { timeout: 9000 });
   await inject(p, [{ ...CASES[0], who: 'me' }, { ...CASES[2], who: 'other' }]);
   await p.waitForSelector('.dc');
   const kinds = [];
@@ -149,7 +150,20 @@ for (const sz of SIZES) {
   await p.waitForTimeout(600);
   ok(!(await p.$('.dc')), 'rovnake udalosti sa neprehraju dvakrat');
 
-  // reduced motion: staci kratky staticky vysledok
+  // stol je pocas animacie zmrazeny: novy stav (tu riadok dennika) sa ukaze az po nej
+  if (await p.$('.bang-log')) {
+    await p.waitForFunction(() => !document.querySelector('.dc'), null, { timeout: 9000 });
+    await patchView(p, `return { ...v, version: v.version + 1, log: [...v.log, { k: 'meta', t: 'ZZFROZEN' }], draws: [...(v.draws || []), { seq: arg, kind: 'jail', player: v.me, subject: { id: 990, type: 'prigione', suit: 'spades', rank: 4 }, cards: [{ id: 991, type: 'bang', suit: 'clubs', rank: 5 }], pick: 0, ok: false }].slice(-8) };`, ++seq);
+    await p.waitForSelector('.dc');
+    await p.waitForTimeout(1500);
+    const during = await p.evaluate(() => document.querySelector('.bang-log')?.textContent?.includes('ZZFROZEN'));
+    await p.waitForFunction(() => !document.querySelector('.dc'), null, { timeout: 9000 });
+    await p.waitForTimeout(300);
+    const after = await p.evaluate(() => document.querySelector('.bang-log')?.textContent?.includes('ZZFROZEN'));
+    ok(!during && after, `stol zmrazeny pocas animacie (pocas: ${during}, potom: ${after})`);
+  }
+
+  // reduced motion: staticky vysledok, rovnako dlho ako animacia (hra pri stole pokracuje naraz)
   const calmCtx = await b.newContext({ viewport: { width: sz.w, height: sz.h }, hasTouch: sz.mobile, isMobile: sz.mobile, userAgent: sz.mobile ? UA : UA_DESK, reducedMotion: 'reduce' });
   const calm = await inGame(calmCtx);
   await inject(calm.p, [{ ...CASES[5], who: 'other' }]);
@@ -158,7 +172,9 @@ for (const sz of SIZES) {
   const cm = await measure(calm.p);
   ok(cm && cm.verdictOp > 0.95 && cm.inView, `reduced-motion: vysledok hned viditelny (${cm?.title})`);
   await calm.p.waitForTimeout(2400);
-  ok(!(await calm.p.$('.dc')), 'reduced-motion: zavrie sa po kratkej chvili');
+  ok(!!(await calm.p.$('.dc')), 'reduced-motion: drzi sa rovnako dlho ako animacia');
+  await calm.p.waitForTimeout(3200);
+  ok(!(await calm.p.$('.dc')), 'reduced-motion: potom sa zavrie');
   ok(calm.errs.length === 0, 'reduced-motion: bez chyb v konzole' + (calm.errs[0] ? ' ' + calm.errs[0] : ''));
   await calmCtx.close();
 

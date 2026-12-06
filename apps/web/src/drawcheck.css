@@ -5,7 +5,7 @@
   --dch: calc(var(--dcw) * 1.396);
   --card-table-w: var(--dcw);
   --card-table-h: var(--dch);
-  position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; overflow: hidden; cursor: pointer;
+  position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; overflow: hidden; cursor: default;
   animation: dc-out calc(.35s * var(--s)) ease calc(4.75s * var(--s)) forwards;
   -webkit-tap-highlight-color: transparent;
 }

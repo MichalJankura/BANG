@@ -323,6 +323,7 @@ function armResponse(room: Room) {
   if (room.resp?.version === s.version) return;
   if (room.resp) clearTimeout(room.resp.timer);
   const version = s.version;
+  const hold = holdLeft(room);
   const timer = setTimeout(() => {
     room.resp = null;
     const cur = room.state;
@@ -333,11 +334,33 @@ function armResponse(room: Room) {
       : beer !== undefined ? { type: 'respond', cardId: beer } : { type: 'pass' };
     try { room.state = applyCommand(cur, who, cmd); } catch (e) { console.error('Odpocet: neplatny tah', e); return; }
     broadcast(room);
-  }, RESPONSE_MS + 500);
-  room.resp = { version, at: Date.now() + RESPONSE_MS, timer };
+  }, hold + RESPONSE_MS + 500);
+  room.resp = { version, at: Date.now() + hold + RESPONSE_MS, timer };
 }
 
 const IDLE_MS = Number(process.env.IDLE_MS ?? 90_000);
+/** Dlzka animacie jedneho tahania (vazenie, barel, dynamit) u klienta. Pocas nej hra stoji. 0 to vypne. */
+const DRAW_HOLD_MS = Number(process.env.DRAW_HOLD_MS ?? 5800);
+
+/**
+ * Kolko ms este bezi animacia tahania. Kazde nove tahanie (state.draws) predlzi pauzu o DRAW_HOLD_MS,
+ * takze viac tahani za sebou (dynamit a hned vazenie) sa prehra jedno po druhom a hra sa medzitym neposunie.
+ */
+function holdLeft(room: Room): number {
+  const s = room.state;
+  const seq = s?.drawSeq ?? 0;
+  const now = Date.now();
+  if (!s || s.setup || room.drawSeq === undefined || seq < room.drawSeq || DRAW_HOLD_MS <= 0) {
+    room.drawSeq = seq;
+    if (!s) room.holdUntil = 0;
+  } else if (seq > room.drawSeq) {
+    const n = Math.max(1, Math.min(seq - room.drawSeq, (s.draws ?? []).filter(e => e.seq > room.drawSeq!).length));
+    room.holdUntil = Math.max(now, room.holdUntil ?? 0) + n * DRAW_HOLD_MS;
+    room.drawSeq = seq;
+  }
+  return Math.max(0, (room.holdUntil ?? 0) - now);
+}
+
 
 /**
  * Neaktivny clovek by zablokoval celu hru (aj naschval). Ak sa po IDLE_MS nepohne, jeho tah za neho
@@ -362,7 +385,7 @@ function armIdle(room: Room) {
       try { room.state = applyCommand(room.state, id, cmd); } catch (e) { console.error('AFK: neplatny tah', (e as Error).message); }
     }
     broadcast(room);
-  }, cur_ms(s));
+  }, cur_ms(s) + holdLeft(room));
 }
 const cur_ms = (s: State) => (s.setup ? Math.min(IDLE_MS, 60_000) : IDLE_MS);
 
@@ -375,6 +398,7 @@ function trackRanked(room: Room) {
 
 function broadcast(room: Room) {
   room.touched = Date.now();
+  holdLeft(room);
   trackRanked(room);
   saver.schedule();
   armResponse(room);
@@ -415,13 +439,14 @@ function scheduleBots(room: Room) {
     room.botTimer = null;
     if (!room.state || !room.members.some(x => x.socket)) return;
     if (!playsAutomatically(m)) { scheduleBots(room); return; }
+    if (!room.state.setup && holdLeft(room) > 50) { scheduleBots(room); return; }
     const cmd = botCommand(room.state, m.id);
     if (cmd) {
       try { room.state = applyCommand(room.state, m.id, cmd); }
       catch (e) { console.error('Bot: neplatny tah', cmd, e); return; }
     }
     broadcast(room);
-  }, room.state.setup ? Math.min(BOT_DELAY, 450) : BOT_DELAY);
+  }, room.state.setup ? Math.min(BOT_DELAY, 450) : BOT_DELAY + holdLeft(room));
 }
 
 io.on('connection', socket => {
@@ -815,6 +840,8 @@ io.on('connection', socket => {
     if (!cmd) return ack?.({ error: 'Neplatný príkaz' });
     // Vyber rol a postav je subezny: obsadenu kartu odmietne engine, nie verzia stavu.
     if (data.version !== room.state.version && !SETUP_COMMANDS.includes(cmd.type as string)) return ack?.({ error: 'Stav sa medzitým zmenil, skús znova' });
+    // Animacia tahania este bezi: hra pokracuje az po nej (male oneskorenie siete sa toleruje).
+    if (!SETUP_COMMANDS.includes(cmd.type as string) && holdLeft(room) > 400) return ack?.({ error: 'Počkaj, kým dobehne animácia' });
     try {
       room.state = applyCommand(room.state, me.id, cmd as unknown as Command);
     } catch (e) {

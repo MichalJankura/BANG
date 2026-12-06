@@ -87,4 +87,8 @@ export interface Room {
   /** ranked stol: len prihlaseni hraci, bez botov, zapis XP a ratingu */
   ranked?: boolean;
   match?: RankedMatch | null;
+  /** posledne tahanie (drawSeq), ktore uz server zapocital do pauzy na animaciu; undefined = zosynchronizovat bez pauzy */
+  drawSeq?: number;
+  /** do tohto casu (ms) bezi u hracov animacia tahania: boti, odpocty a prikazy cakaju */
+  holdUntil?: number;
 }
