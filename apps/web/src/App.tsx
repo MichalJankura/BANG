@@ -88,6 +88,7 @@ export function App() {
       else if (n.t === 'left') text = n.bot ? T(`${name} odišiel, jeho miesto prevzal bot.`, `${name} left, a bot took the seat.`) : T(`${name} odišiel z miestnosti.`, `${name} left the room.`);
       else if (n.t === 'dropped') text = n.bot ? T(`${name} sa odpojil, jeho miesto prevzal bot.`, `${name} disconnected, a bot took the seat.`) : T(`${name} sa odpojil.`, `${name} disconnected.`);
       else if (n.t === 'joined') text = T(`${name} sa pripojil do hry namiesto hráča ${String(n.was ?? '').slice(0, 24)}.`, `${name} joined the game in place of ${String(n.was ?? '').slice(0, 24)}.`);
+      else if (n.t === 'back') text = T(`${name} sa vrátil do hry a prevzal miesto po botovi.`, `${name} is back and took the seat over from the bot.`);
       else if (n.t === 'kicked' && n.killed) text = T(`${name} bol vyhodený a vyradený z hry.`, `${name} was removed and eliminated from the game.`);
       else if (n.t === 'kicked') text = n.bot ? T(`${name} bol vyhodený, jeho miesto prevzal bot.`, `${name} was removed, a bot took the seat.`) : T(`${name} bol vyhodený z miestnosti.`, `${name} was removed from the room.`);
       if (!text) return;

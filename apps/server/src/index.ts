@@ -222,7 +222,7 @@ function uniqueName(r: Room, name: string): string {
 
 
 /** Udalost pre vsetkych v miestnosti (odchod hraca, zmena zakladatela). Klient ju ukaze ako upozornenie. */
-function notify(r: Room, msg: { t: 'left' | 'kicked' | 'dropped' | 'host' | 'joined'; name: string; id?: string; bot?: boolean; killed?: boolean; was?: string }) {
+function notify(r: Room, msg: { t: 'left' | 'kicked' | 'dropped' | 'host' | 'joined' | 'back'; name: string; id?: string; bot?: boolean; killed?: boolean; was?: string }) {
   for (const m of r.members) m.socket?.emit('notice', msg);
 }
 
@@ -661,6 +661,21 @@ io.on('connection', socket => {
     if (r.kicked.has(hashToken(token))) return ack?.({ error: 'Zakladateľ ťa vyhodil z miestnosti' });
     if (r.ranked) {
       if (!account) return ack?.({ error: 'Na ranked stôl sa musíš prihlásiť' });
+      // Miesto patri uctu, nie prehliadacu: prihlaseny hrac sa vrati aj z ineho zariadenia alebo prehliadaca
+      // (napr. odkaz otvoreny v aplikacii, ktora ma vlastny localStorage). Stare spojenie sa odpoji.
+      // Aj po vlastnom odchode si hrac vezme spat bota, ktory hral za neho, a zapas sa mu nepocita ako opusteny.
+      const running = !!r.state && !r.state.winner;
+      const mine = r.members.find(m => m.acct === account!.id && (!m.bot || running));
+      if (mine) {
+        if (mine.bot) {
+          mine.bot = false;
+          if (r.match) r.match.left = r.match.left.filter(id => id !== mine.id);
+          notify(r, { t: 'back', name: mine.name });
+        }
+        mine.token = token; mine.th = undefined;
+        if (mine.socket !== socket) attach(r, mine);
+        return ack?.({ ok: true, code: r.code, ranked: true });
+      }
       if (r.state && !r.state.winner) return ack?.({ error: 'Do rozbehnutej ranked hry sa pripojiť nedá' });
       if (r.state?.winner) return ack?.({ error: 'Hra práve skončila, počkaj kým zakladateľ otvorí nové lobby' });
       if (r.members.some(m => m.acct === account!.id)) return ack?.({ error: 'Tento účet už pri stole sedí' });
